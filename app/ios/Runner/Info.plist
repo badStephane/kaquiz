@@ -38,6 +38,11 @@
 	<key>GIDClientID</key>
 	<string>1017575695908-9mu6qb7ddi411m5e18ml57ll9h3oftnr.apps.googleusercontent.com</string>
 	<!-- Web OAuth client: the ID token's audience, checked by the server (GOOGLE_CLIENT_IDS). -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>GIDServerClientID</key>
 	<string>1017575695908-se5luafgmtrvgfroco51q1i9trg0p1lt.apps.googleusercontent.com</string>
 	<key>CFBundleVersion</key>
