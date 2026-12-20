@@ -8,6 +8,9 @@ ON CONFLICT (google_sub) DO UPDATE
         updated_at = now()
 RETURNING *;
 
+-- name: GetUserByGoogleSub :one
+SELECT * FROM users WHERE google_sub = $1;
+
 -- name: GetUserByID :one
 SELECT * FROM users WHERE id = $1;
 

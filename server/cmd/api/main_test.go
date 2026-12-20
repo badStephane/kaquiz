@@ -24,6 +24,16 @@ func envFrom(vars map[string]string) func(string) string {
 	return func(key string) string { return vars[key] }
 }
 
+// serverEnv is a complete environment for the database at dbURL.
+func serverEnv(dbURL, port string) func(string) string {
+	return envFrom(map[string]string{
+		"DATABASE_URL":      dbURL,
+		"PORT":              port,
+		"JWT_SECRET":        "0123456789abcdef0123456789abcdef",
+		"GOOGLE_CLIENT_IDS": "android.apps.googleusercontent.com",
+	})
+}
+
 // testDatabase returns the URL of a fresh database, dropped after the test.
 func testDatabase(t *testing.T, prefix string) string {
 	t.Helper()
@@ -75,8 +85,22 @@ func TestRunFailsWithoutDatabaseURL(t *testing.T) {
 	}
 }
 
+func TestRunFailsWithShortJWTSecretBeforeReachingDatabase(t *testing.T) {
+	env := envFrom(map[string]string{
+		"DATABASE_URL":      unreachableDB,
+		"JWT_SECRET":        "too-short",
+		"GOOGLE_CLIENT_IDS": "android.apps.googleusercontent.com",
+	})
+
+	err := run(context.Background(), env)
+
+	if err == nil || !strings.Contains(err.Error(), "JWT secret") {
+		t.Fatalf("want a JWT secret error, got %v", err)
+	}
+}
+
 func TestRunFailsWhenDatabaseIsUnreachable(t *testing.T) {
-	err := run(context.Background(), envFrom(map[string]string{"DATABASE_URL": unreachableDB}))
+	err := run(context.Background(), serverEnv(unreachableDB, ""))
 
 	if err == nil || !strings.Contains(err.Error(), "reach database") {
 		t.Fatalf("want a reach error, got %v", err)
@@ -90,8 +114,18 @@ func TestRunServesUntilCancelledThenStopsCleanly(t *testing.T) {
 	defer cancel()
 
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, envFrom(map[string]string{"DATABASE_URL": dbURL, "PORT": port})) }()
+	go func() { done <- run(ctx, serverEnv(dbURL, port)) }()
 	waitUntilServing(t, port)
+
+	// The auth route is wired: an empty body is a client error, not a 404.
+	resp, err := http.Post("http://127.0.0.1:"+port+"/api/auth", "application/json", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatalf("POST /api/auth: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("POST /api/auth: want 400, got %d", resp.StatusCode)
+	}
 	cancel()
 
 	select {
@@ -113,7 +147,7 @@ func TestRunFailsWhenPortIsTaken(t *testing.T) {
 	defer taken.Close()
 	port := strconv.Itoa(taken.Addr().(*net.TCPAddr).Port)
 
-	err = run(context.Background(), envFrom(map[string]string{"DATABASE_URL": dbURL, "PORT": port}))
+	err = run(context.Background(), serverEnv(dbURL, port))
 
 	if err == nil || !strings.Contains(err.Error(), "listen") {
 		t.Fatalf("want a listen error, got %v", err)

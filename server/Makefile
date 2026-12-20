@@ -1,3 +1,8 @@
+# Settings for `make run`: copy .env.example to .env (git-ignored) and fill
+# in JWT_SECRET and GOOGLE_CLIENT_IDS.
+-include .env
+export
+
 # Local defaults match docker-compose.yml; override them from the environment.
 DATABASE_URL      ?= postgres://kaquiz:kaquiz@localhost:5433/kaquiz?sslmode=disable
 # Tests create and drop their own database, so this points at the server's
@@ -28,4 +33,4 @@ test:
 	TEST_DATABASE_URL='$(TEST_DATABASE_URL)' go test ./...
 
 run:
-	DATABASE_URL='$(DATABASE_URL)' go run ./cmd/api
+	go run ./cmd/api
