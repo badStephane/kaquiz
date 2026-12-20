@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/badStephane/kaquiz/server/internal/auth"
 	"github.com/badStephane/kaquiz/server/internal/db"
 	"github.com/badStephane/kaquiz/server/internal/store"
@@ -242,6 +244,14 @@ func TestAuthOnlyAcceptsPost(t *testing.T) {
 // newTestQueries returns queries on a fresh, migrated database.
 func newTestQueries(t *testing.T, prefix string) *store.Queries {
 	t.Helper()
+	q, _ := newTestDB(t, prefix)
+	return q
+}
+
+// newTestDB is newTestQueries with the pool too, for tests that check rows
+// no query reads.
+func newTestDB(t *testing.T, prefix string) (*store.Queries, *pgxpool.Pool) {
+	t.Helper()
 	adminURL := os.Getenv(testdb.EnvVar)
 	if adminURL == "" {
 		t.Skip("TEST_DATABASE_URL is not set; run `make db-up test` from server/")
@@ -264,7 +274,7 @@ func newTestQueries(t *testing.T, prefix string) *store.Queries {
 	if err := db.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	return store.New(pool)
+	return store.New(pool), pool
 }
 
 func TestAuthSignsTheSameGoogleAccountIntoTheSameUser(t *testing.T) {
