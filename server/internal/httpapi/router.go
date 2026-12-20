@@ -16,6 +16,7 @@ type Deps struct {
 	Accounts  accountStore
 	Invites   inviteStore
 	Locations locationStore
+	Friends   friendStore
 	Tokens    *auth.TokenIssuer
 }
 
@@ -40,5 +41,8 @@ func NewRouter(d Deps) http.Handler {
 
 	locations := locationsHandler{locations: d.Locations}
 	mux.Handle("POST "+basePath+"/locations", signedIn(http.HandlerFunc(locations.submit)))
+
+	friends := friendsHandler{friends: d.Friends}
+	mux.Handle("GET "+basePath+"/friends", signedIn(http.HandlerFunc(friends.list)))
 	return mux
 }
