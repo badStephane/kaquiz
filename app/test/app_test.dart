@@ -8,6 +8,7 @@ import 'package:kaquiz/core/api/api_client.dart';
 import 'package:kaquiz/features/auth/data/auth_controller.dart';
 import 'package:kaquiz/features/auth/data/auth_repository.dart';
 import 'package:kaquiz/features/auth/ui/sign_in_screen.dart';
+import 'package:kaquiz/features/home/ui/home_shell.dart';
 import 'package:kaquiz/features/location/location_service.dart';
 import 'package:kaquiz/features/onboarding/data/onboarding_controller.dart';
 import 'package:kaquiz/features/onboarding/ui/location_step.dart';
@@ -36,6 +37,8 @@ class TestApp {
   late final AuthController auth;
   late final OnboardingController onboarding;
   late final ProfileRepository profile;
+  final positions = FakePositionSource();
+  final locations = FakeLocationSender();
 
   static Future<http.Response> _server(http.Request request) async {
     final body = switch (request.url.path) {
@@ -45,7 +48,17 @@ class TestApp {
     return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
   }
 
-  Widget get widget => KaquizApp(auth: auth, onboarding: onboarding, profile: profile, permissions: permissions);
+  Widget get widget => KaquizApp(
+        services: AppServices(
+          auth: auth,
+          onboarding: onboarding,
+          profile: profile,
+          permissions: permissions,
+          positions: positions,
+          locations: locations,
+          showMapTiles: false,
+        ),
+      );
 
   Future<void> launch(WidgetTester tester) async {
     await tester.pumpWidget(widget);
@@ -90,7 +103,7 @@ void main() {
     expect(find.byType(ProfileStep), findsOneWidget);
 
     await tapVisible(tester, find.widgetWithText(FilledButton, 'Terminer'));
-    expect(find.text('Connecté'), findsOneWidget);
+    expect(find.byType(HomeShell), findsOneWidget);
     expect(app.onboardingStore.done, isTrue);
   });
 
@@ -98,7 +111,7 @@ void main() {
     await TestApp(token: 'server-token', onboarded: true).launch(tester);
 
     expect(find.byType(SplashScreen), findsNothing);
-    expect(find.text('Connecté'), findsOneWidget);
+    expect(find.byType(HomeShell), findsOneWidget);
   });
 
   testWidgets('a stored session without onboarding resumes it', (tester) async {
@@ -111,11 +124,39 @@ void main() {
     final app = TestApp(token: 'server-token', onboarded: true);
     await app.launch(tester);
 
-    await tester.tap(find.byTooltip('Se déconnecter'));
+    await tester.tap(find.bySemanticsLabel('Profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Se déconnecter'));
     await tester.pumpAndSettle();
 
     expect(app.tokens.token, isNull);
     expect(app.onboardingStore.done, isFalse);
+  });
+
+  testWidgets('once signed in, shares the position every 5 seconds', (tester) async {
+    final app = TestApp(token: 'server-token', onboarded: true, access: LocationAccess.granted);
+    await app.launch(tester);
+
+    expect(app.locations.sent, hasLength(1));
+    await tester.pump(const Duration(seconds: 5));
+    expect(app.locations.sent, hasLength(2));
+  });
+
+  testWidgets('stops sharing in the background and resumes in the foreground', (tester) async {
+    final app = TestApp(token: 'server-token', onboarded: true, access: LocationAccess.granted);
+    await app.launch(tester);
+
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(seconds: 20));
+    expect(app.locations.sent, hasLength(1));
+
+    for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    expect(app.locations.sent, hasLength(2));
   });
 
   testWidgets('follows the system light or dark setting', (tester) async {
