@@ -9,6 +9,54 @@ import (
 	"context"
 )
 
+const findUserByEmail = `-- name: FindUserByEmail :one
+SELECT u.id, u.email, u.name, u.avatar_url,
+       (CASE
+            WHEN EXISTS (SELECT 1 FROM friendships f
+                         WHERE f.user_low  = LEAST(u.id, $1::bigint)
+                           AND f.user_high = GREATEST(u.id, $1::bigint))
+                THEN 'friend'
+            WHEN EXISTS (SELECT 1 FROM invites i
+                         WHERE i.sender_id = $1::bigint AND i.recipient_id = u.id)
+                THEN 'invite_sent'
+            WHEN EXISTS (SELECT 1 FROM invites i
+                         WHERE i.sender_id = u.id AND i.recipient_id = $1::bigint)
+                THEN 'invite_received'
+            ELSE 'none'
+        END)::text AS relation
+FROM users u
+WHERE lower(u.email) = lower($2)
+`
+
+type FindUserByEmailParams struct {
+	CallerID int64
+	Email    string
+}
+
+type FindUserByEmailRow struct {
+	ID        int64
+	Email     string
+	Name      string
+	AvatarUrl *string
+	Relation  string
+}
+
+// Friend search (GET /users?email=): exact match ignoring case, with the
+// found user's relation to the caller. invites_pair_key and the friendship
+// trigger keep the three cases exclusive; friend is checked first anyway.
+func (q *Queries) FindUserByEmail(ctx context.Context, arg FindUserByEmailParams) (FindUserByEmailRow, error) {
+	row := q.db.QueryRow(ctx, findUserByEmail, arg.CallerID, arg.Email)
+	var i FindUserByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.AvatarUrl,
+		&i.Relation,
+	)
+	return i, err
+}
+
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT id, google_sub, email, name, avatar_url, created_at, updated_at FROM users WHERE lower(email) = lower($1)
 `
