@@ -11,10 +11,10 @@ const basePath = "/api"
 
 // Deps are the services the handlers use.
 type Deps struct {
-	Google     googleVerifier
-	Users      userStore
-	UserSearch userFinder
-	Tokens     *auth.TokenIssuer
+	Google   googleVerifier
+	Users    userStore
+	Accounts accountStore
+	Tokens   *auth.TokenIssuer
 }
 
 // NewRouter returns the API's handler. Every route other than POST /auth
@@ -25,7 +25,8 @@ func NewRouter(d Deps) http.Handler {
 
 	mux.Handle("POST "+basePath+"/auth", authHandler{google: d.Google, users: d.Users, tokens: d.Tokens})
 
-	users := usersHandler{finder: d.UserSearch}
+	users := usersHandler{accounts: d.Accounts}
 	mux.Handle("GET "+basePath+"/users", signedIn(http.HandlerFunc(users.search)))
+	mux.Handle("GET "+basePath+"/users/me", signedIn(http.HandlerFunc(users.me)))
 	return mux
 }
