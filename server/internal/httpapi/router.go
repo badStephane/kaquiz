@@ -14,6 +14,7 @@ type Deps struct {
 	Google   googleVerifier
 	Users    userStore
 	Accounts accountStore
+	Invites  inviteStore
 	Tokens   *auth.TokenIssuer
 }
 
@@ -28,5 +29,11 @@ func NewRouter(d Deps) http.Handler {
 	users := usersHandler{accounts: d.Accounts}
 	mux.Handle("GET "+basePath+"/users", signedIn(http.HandlerFunc(users.search)))
 	mux.Handle("GET "+basePath+"/users/me", signedIn(http.HandlerFunc(users.me)))
+
+	invites := invitesHandler{invites: d.Invites}
+	mux.Handle("POST "+basePath+"/invites/{user_id}", signedIn(http.HandlerFunc(invites.send)))
+	mux.Handle("GET "+basePath+"/invites/{user_id}", signedIn(http.HandlerFunc(invites.list)))
+	mux.Handle("POST "+basePath+"/invites/{user_id}/accept", signedIn(http.HandlerFunc(invites.accept)))
+	mux.Handle("POST "+basePath+"/invites/{user_id}/decline", signedIn(http.HandlerFunc(invites.decline)))
 	return mux
 }

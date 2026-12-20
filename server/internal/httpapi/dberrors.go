@@ -7,7 +7,14 @@ import (
 )
 
 // Constraint names from the migrations that handlers turn into statuses.
-const constraintUserEmail = "users_email_lower_key"
+const (
+	constraintUserEmail       = "users_email_lower_key"
+	constraintInviteSelf      = "invites_not_self"
+	constraintInvitePair      = "invites_pair_key"
+	constraintInviteFriends   = "invites_not_friends" // raised by a trigger
+	constraintInviteRecipient = "invites_recipient_id_fkey"
+	constraintInviteSender    = "invites_sender_id_fkey"
+)
 
 // violates reports whether err is Postgres refusing a write because of the
 // named constraint.
