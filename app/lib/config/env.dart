@@ -17,4 +17,9 @@ abstract final class Env {
     if (_apiBaseUrlOverride.isNotEmpty) return Uri.parse(_apiBaseUrlOverride);
     return Uri.parse(Platform.isAndroid ? 'http://10.0.2.2:8080' : 'http://localhost:8080');
   }
+
+  /// CARTO basemaps key, read from the git-ignored `config/secrets.json`
+  /// with `--dart-define-from-file=config/secrets.json`. Empty: the map
+  /// falls back to OpenStreetMap's tiles.
+  static const cartoApiKey = String.fromEnvironment('CARTO_API_KEY');
 }

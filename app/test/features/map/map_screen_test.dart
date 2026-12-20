@@ -1,8 +1,10 @@
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaquiz/core/api/api_exception.dart';
 import 'package:kaquiz/features/location/location_heartbeat.dart';
 import 'package:kaquiz/features/location/location_service.dart';
 import 'package:kaquiz/features/map/ui/map_screen.dart';
+import 'package:kaquiz/features/map/ui/map_tiles.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
@@ -25,10 +27,10 @@ class MapHarness {
   final sender = FakeLocationSender();
   late final LocationHeartbeat heartbeat;
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {MapTiles? tiles}) async {
     addTearDown(heartbeat.dispose);
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: MapScreen(heartbeat: heartbeat, permissions: permissions, showTiles: false)),
+      home: Scaffold(body: MapScreen(heartbeat: heartbeat, permissions: permissions, tiles: tiles)),
     ));
     heartbeat.start();
     await tester.pump();
@@ -115,9 +117,19 @@ void main() {
     expect(find.text('Position introuvable'), findsOneWidget);
   });
 
-  testWidgets('credits the map data', (tester) async {
-    await MapHarness().pump(tester);
+  testWidgets('draws CARTO tiles and credits them', (tester) async {
+    await MapHarness().pump(tester, tiles: MapTiles.fromApiKey('test-key'));
 
-    expect(find.textContaining('OpenStreetMap'), findsOneWidget);
+    final layer = tester.widget<TileLayer>(find.byType(TileLayer));
+    expect(layer.urlTemplate, contains('basemaps.cartocdn.com/rastertiles/voyager/'));
+    expect(find.text('© OpenStreetMap contributors © CARTO'), findsOneWidget);
+  });
+
+  testWidgets('draws no tiles and no attribution without a tile source', (tester) async {
+    final h = MapHarness();
+    await h.pump(tester);
+
+    expect(find.byType(TileLayer), findsNothing);
+    expect(find.textContaining('OpenStreetMap'), findsNothing);
   });
 }

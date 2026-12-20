@@ -6,6 +6,7 @@ import 'features/auth/ui/sign_in_screen.dart';
 import 'features/home/ui/home_shell.dart';
 import 'features/location/location_repository.dart';
 import 'features/location/location_service.dart';
+import 'features/map/ui/map_tiles.dart';
 import 'features/onboarding/data/onboarding_controller.dart';
 import 'features/onboarding/ui/onboarding_flow.dart';
 import 'features/profile/data/profile_repository.dart';
@@ -21,7 +22,7 @@ class AppServices {
     required this.permissions,
     required this.positions,
     required this.locations,
-    this.showMapTiles = true,
+    this.mapTiles,
   });
 
   final AuthController auth;
@@ -31,8 +32,8 @@ class AppServices {
   final PositionSource positions;
   final LocationSender locations;
 
-  /// Off in tests, which have no network.
-  final bool showMapTiles;
+  /// Null in tests, which have no network: the map draws no tiles.
+  final MapTiles? mapTiles;
 }
 
 class KaquizApp extends StatelessWidget {
@@ -126,7 +127,7 @@ class _AuthGateState extends State<_AuthGate> {
           locations: services.locations,
           onSessionExpired: _auth.signOut,
           onSignOut: _auth.signOut,
-          showMapTiles: services.showMapTiles,
+          mapTiles: services.mapTiles,
         ),
     };
   }

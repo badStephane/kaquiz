@@ -4,6 +4,7 @@ import '../../location/location_heartbeat.dart';
 import '../../location/location_repository.dart';
 import '../../location/location_service.dart';
 import '../../map/ui/map_screen.dart';
+import '../../map/ui/map_tiles.dart';
 import 'coming_soon_tab.dart';
 import 'home_nav_bar.dart';
 
@@ -19,7 +20,7 @@ class HomeShell extends StatefulWidget {
     required this.locations,
     required this.onSessionExpired,
     required this.onSignOut,
-    this.showMapTiles = true,
+    this.mapTiles,
   });
 
   final LocationPermissions permissions;
@@ -27,7 +28,7 @@ class HomeShell extends StatefulWidget {
   final LocationSender locations;
   final VoidCallback onSessionExpired;
   final VoidCallback onSignOut;
-  final bool showMapTiles;
+  final MapTiles? mapTiles;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -78,7 +79,7 @@ class _HomeShellState extends State<HomeShell> {
           MapScreen(
             heartbeat: _heartbeat,
             permissions: widget.permissions,
-            showTiles: widget.showMapTiles,
+            tiles: widget.mapTiles,
             bottomInset: HomeNavBar.insetOf(context),
           ),
           const ComingSoonTab(

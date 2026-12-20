@@ -6,23 +6,24 @@ import '../../../core/theme/app_colors.dart';
 import '../../location/location_heartbeat.dart';
 import '../../location/location_service.dart';
 import 'location_status_card.dart';
+import 'map_tiles.dart';
 
-/// The map tab: the user's own position on OpenStreetMap, and whether it
+/// The map tab: the user's own position on the map, and whether it
 /// reaches friends. Friends' positions come with `GET /friends`.
 class MapScreen extends StatefulWidget {
   const MapScreen({
     super.key,
     required this.heartbeat,
     required this.permissions,
-    this.showTiles = true,
+    this.tiles,
     this.bottomInset = 0,
   });
 
   final LocationHeartbeat heartbeat;
   final LocationPermissions permissions;
 
-  /// Off in tests, which have no network.
-  final bool showTiles;
+  /// Null in tests, which have no network: no tiles are drawn.
+  final MapTiles? tiles;
 
   /// The height the floating navigation bar covers at the bottom.
   final double bottomInset;
@@ -38,7 +39,7 @@ class _MapScreenState extends State<MapScreen> {
   static const _worldZoom = 2.0;
   static const _streetZoom = 15.0;
   static const _darkBackground = Color(0xFF1A1B1F);
-  static const _lightBackground = Color(0xFFF2EFE9); // OSM's land colour
+  static const _lightBackground = Color(0xFFF2EFE9); // close to the tiles' land colour
 
   final _map = MapController();
   bool _hasCentred = false;
@@ -94,7 +95,7 @@ class _MapScreenState extends State<MapScreen> {
             backgroundColor: isDark ? _darkBackground : _lightBackground,
           ),
           children: [
-            if (widget.showTiles) _tiles(context, isDark: isDark),
+            if (widget.tiles case final tiles?) _tileLayer(context, tiles, isDark: isDark),
             ListenableBuilder(
               listenable: widget.heartbeat,
               builder: (context, _) {
@@ -110,14 +111,15 @@ class _MapScreenState extends State<MapScreen> {
                 ]);
               },
             ),
-            Padding(
-              padding: EdgeInsets.only(bottom: widget.bottomInset),
-              // Required by the OpenStreetMap tile usage policy.
-              child: SimpleAttributionLayer.singleLink(
-                text: '© OpenStreetMap contributors',
-                alignment: Alignment.bottomLeft,
+            if (widget.tiles case final tiles?)
+              Padding(
+                padding: EdgeInsets.only(bottom: widget.bottomInset),
+                // Required by the tile providers' terms.
+                child: SimpleAttributionLayer.singleLink(
+                  text: tiles.attribution,
+                  alignment: Alignment.bottomLeft,
+                ),
               ),
-            ),
           ],
         ),
         SafeArea(
@@ -145,14 +147,14 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  /// OpenStreetMap's own tiles: no API key. Their usage policy asks for an
-  /// identifying user agent and the attribution below. The dark theme
-  /// darkens them with a colour filter.
-  static Widget _tiles(BuildContext context, {required bool isDark}) {
+  /// OpenStreetMap's policy asks for an identifying user agent. Without a
+  /// dark style, the dark theme darkens the light tiles with a filter.
+  static Widget _tileLayer(BuildContext context, MapTiles tiles, {required bool isDark}) {
     return TileLayer(
-      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      urlTemplate: tiles.urlTemplate(isDark: isDark),
       userAgentPackageName: 'com.badstephane.kaquiz',
-      tileBuilder: isDark ? darkModeTileBuilder : null,
+      retinaMode: tiles.hasRetina && RetinaMode.isHighDensity(context),
+      tileBuilder: isDark && !tiles.hasDarkStyle ? darkModeTileBuilder : null,
     );
   }
 }

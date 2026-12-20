@@ -14,7 +14,6 @@ Future<int Function()> pumpShell(WidgetTester tester) async {
       locations: FakeLocationSender(),
       onSessionExpired: () {},
       onSignOut: () => signOuts++,
-      showMapTiles: false,
     ),
   ));
   await tester.pump();

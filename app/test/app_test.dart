@@ -56,7 +56,6 @@ class TestApp {
           permissions: permissions,
           positions: positions,
           locations: locations,
-          showMapTiles: false,
         ),
       );
 
