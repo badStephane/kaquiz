@@ -128,7 +128,7 @@ class _RipplesPainter extends CustomPainter {
   const _RipplesPainter();
 
   static const _centerY = 0.84; // fraction of the height
-  static const _radii = [0.23, 0.44, 0.64]; // fractions of the width
+  static const _radii = [0.23, 0.42, 0.58]; // fractions of the width
 
   @override
   void paint(Canvas canvas, Size size) {
