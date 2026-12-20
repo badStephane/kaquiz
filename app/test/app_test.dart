@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -6,23 +8,61 @@ import 'package:kaquiz/core/api/api_client.dart';
 import 'package:kaquiz/features/auth/data/auth_controller.dart';
 import 'package:kaquiz/features/auth/data/auth_repository.dart';
 import 'package:kaquiz/features/auth/ui/sign_in_screen.dart';
+import 'package:kaquiz/features/location/location_service.dart';
+import 'package:kaquiz/features/onboarding/data/onboarding_controller.dart';
+import 'package:kaquiz/features/onboarding/ui/location_step.dart';
+import 'package:kaquiz/features/onboarding/ui/profile_step.dart';
+import 'package:kaquiz/features/profile/data/profile_repository.dart';
 import 'package:kaquiz/features/splash/ui/splash_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
 
-AuthController controllerWith(MemoryTokenStore tokens) => AuthController(AuthRepository(
-      google: FakeGoogleIdTokenSource(),
-      api: ApiClient(
-        baseUrl: Uri.parse('http://server:8080'),
-        httpClient: MockClient((_) async => http.Response('{"access_token":"server-token"}', 200)),
-      ),
-      tokens: tokens,
-    ));
+/// The whole app on fakes: the server answers sign-in and the profile.
+class TestApp {
+  TestApp({String? token, bool onboarded = false, LocationAccess access = LocationAccess.denied})
+      : tokens = MemoryTokenStore(token),
+        onboardingStore = MemoryOnboardingStore(done: onboarded),
+        permissions = FakeLocationPermissions(access: access) {
+    final api = ApiClient(baseUrl: Uri.parse('http://server:8080'), httpClient: MockClient(_server));
+    auth = AuthController(AuthRepository(google: FakeGoogleIdTokenSource(), api: api, tokens: tokens));
+    onboarding = OnboardingController(onboardingStore);
+    profile = ProfileRepository(api: api, tokens: tokens);
+  }
+
+  final MemoryTokenStore tokens;
+  final MemoryOnboardingStore onboardingStore;
+  final FakeLocationPermissions permissions;
+  late final AuthController auth;
+  late final OnboardingController onboarding;
+  late final ProfileRepository profile;
+
+  static Future<http.Response> _server(http.Request request) async {
+    final body = switch (request.url.path) {
+      '/api/auth' => {'access_token': 'server-token'},
+      _ => {'id': 7, 'name': 'Ana Diaz', 'avatar': '', 'email': 'ana@example.com'},
+    };
+    return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
+  }
+
+  Widget get widget => KaquizApp(auth: auth, onboarding: onboarding, profile: profile, permissions: permissions);
+
+  Future<void> launch(WidgetTester tester) async {
+    await tester.pumpWidget(widget);
+    await auth.restore();
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('shows the splash while the session is checked', (tester) async {
-    await tester.pumpWidget(KaquizApp(auth: controllerWith(MemoryTokenStore())));
+    await tester.pumpWidget(TestApp().widget);
     await tester.pumpAndSettle();
 
     expect(find.byType(SplashScreen), findsOneWidget);
@@ -30,10 +70,7 @@ void main() {
   });
 
   testWidgets('without a session, Commencer leads to the sign-in screen', (tester) async {
-    final auth = controllerWith(MemoryTokenStore());
-    await tester.pumpWidget(KaquizApp(auth: auth));
-    await auth.restore();
-    await tester.pumpAndSettle();
+    await TestApp().launch(tester);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Commencer'));
     await tester.pumpAndSettle();
@@ -41,18 +78,48 @@ void main() {
     expect(find.byType(SignInScreen), findsOneWidget);
   });
 
-  testWidgets('with a stored session, goes straight past the splash', (tester) async {
-    final auth = controllerWith(MemoryTokenStore('server-token'));
-    await tester.pumpWidget(KaquizApp(auth: auth));
-    await auth.restore();
-    await tester.pumpAndSettle();
+  testWidgets('a first sign-in goes through onboarding, then to the app', (tester) async {
+    final app = TestApp();
+    await app.launch(tester);
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Commencer'));
+
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Continuer avec Google'));
+    expect(find.byType(LocationStep), findsOneWidget);
+
+    await tapVisible(tester, find.text('Plus tard'));
+    expect(find.byType(ProfileStep), findsOneWidget);
+
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Terminer'));
+    expect(find.text('Connecté'), findsOneWidget);
+    expect(app.onboardingStore.done, isTrue);
+  });
+
+  testWidgets('a returning user who finished onboarding goes straight to the app', (tester) async {
+    await TestApp(token: 'server-token', onboarded: true).launch(tester);
 
     expect(find.byType(SplashScreen), findsNothing);
-    expect(find.byType(SignInScreen), findsNothing);
+    expect(find.text('Connecté'), findsOneWidget);
+  });
+
+  testWidgets('a stored session without onboarding resumes it', (tester) async {
+    await TestApp(token: 'server-token').launch(tester);
+
+    expect(find.byType(LocationStep), findsOneWidget);
+  });
+
+  testWidgets('signing out forgets onboarding for the next user', (tester) async {
+    final app = TestApp(token: 'server-token', onboarded: true);
+    await app.launch(tester);
+
+    await tester.tap(find.byTooltip('Se déconnecter'));
+    await tester.pumpAndSettle();
+
+    expect(app.tokens.token, isNull);
+    expect(app.onboardingStore.done, isFalse);
   });
 
   testWidgets('follows the system light or dark setting', (tester) async {
-    await tester.pumpWidget(KaquizApp(auth: controllerWith(MemoryTokenStore())));
+    await tester.pumpWidget(TestApp().widget);
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.system);

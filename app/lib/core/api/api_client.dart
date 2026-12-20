@@ -25,17 +25,36 @@ class ApiClient {
   final http.Client _http;
   final Duration timeout;
 
+  /// GETs `/api<path>` and returns the decoded object.
+  Future<Map<String, dynamic>> getJson(String path, {String? accessToken}) =>
+      _sendJson('GET', path, accessToken: accessToken);
+
   /// POSTs [body] as JSON to `/api<path>` and returns the decoded object.
   Future<Map<String, dynamic>> postJson(
     String path,
     Map<String, Object?> body, {
     String? accessToken,
+  }) =>
+      _sendJson('POST', path, body: body, accessToken: accessToken);
+
+  /// PUTs [body] as JSON to `/api<path>` and returns the decoded object.
+  Future<Map<String, dynamic>> putJson(
+    String path,
+    Map<String, Object?> body, {
+    String? accessToken,
+  }) =>
+      _sendJson('PUT', path, body: body, accessToken: accessToken);
+
+  Future<Map<String, dynamic>> _sendJson(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    String? accessToken,
   }) async {
-    final response = await _send(() => _http.post(
-          Uri.parse('$_apiRoot/api$path'),
-          headers: _headers(accessToken),
-          body: jsonEncode(body),
-        ));
+    final request = http.Request(method, Uri.parse('$_apiRoot/api$path'))
+      ..headers.addAll(_headers(accessToken));
+    if (body != null) request.body = jsonEncode(body);
+    final response = await _send(() async => http.Response.fromStream(await _http.send(request)));
     return _decodeObject(response);
   }
 

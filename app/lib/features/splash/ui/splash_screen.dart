@@ -4,19 +4,49 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import 'splash_intro.dart';
 
 /// The first screen: the brand on the dark background, whatever the system
-/// theme. "Commencer" is disabled while the stored session is checked; with a
-/// valid session the app moves past this screen on its own.
-class SplashScreen extends StatelessWidget {
+/// theme. It opens with a radar sweep before the logo lands. "Commencer" is
+/// disabled while the stored session is checked; with a valid session the
+/// app moves past this screen on its own.
+class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, required this.isCheckingSession, required this.onStart});
 
   final bool isCheckingSession;
   final VoidCallback onStart;
 
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
   static const _tileSize = 112.0;
   static const _symbolSize = 72.0;
   static const _wordmarkWidth = 200.0;
+
+  late final AnimationController _clock = AnimationController(vsync: this, duration: SplashTimeline.duration);
+  late final SplashTimeline _timeline = SplashTimeline(_clock);
+  bool _hasStarted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_hasStarted) return;
+    _hasStarted = true;
+    // "Reduce motion": show the end state at once.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _clock.value = 1;
+    } else {
+      _clock.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,46 +60,38 @@ class SplashScreen extends StatelessWidget {
             backgroundColor: theme.scaffoldBackgroundColor,
             body: Stack(
               children: [
-                const Positioned.fill(child: CustomPaint(painter: _RipplesPainter())),
+                Positioned.fill(
+                  child: FadeTransition(
+                    opacity: _timeline.footer,
+                    child: const CustomPaint(painter: _RipplesPainter()),
+                  ),
+                ),
                 SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 32),
                     child: Column(
                       children: [
                         const Spacer(flex: 3),
-                        const _Brand(tileSize: _tileSize, symbolSize: _symbolSize, wordmarkWidth: _wordmarkWidth),
+                        _Brand(
+                          timeline: _timeline,
+                          tileSize: _tileSize,
+                          symbolSize: _symbolSize,
+                          wordmarkWidth: _wordmarkWidth,
+                        ),
                         const SizedBox(height: 20),
-                        Text(
-                          'Vos amis, sur la carte.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontSize: 18,
-                            color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
+                        RiseIn(
+                          progress: _timeline.tagline,
+                          child: Text(
+                            'Vos amis, sur la carte.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontSize: 18,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
+                            ),
                           ),
                         ),
                         const Spacer(flex: 4),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed: isCheckingSession ? null : onStart,
-                            child: const Text('Commencer'),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        SizedBox(
-                          height: 22,
-                          child: isCheckingSession
-                              ? Semantics(
-                                  liveRegion: true,
-                                  child: Text(
-                                    'Vérification de la session…',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
-                                    ),
-                                  ),
-                                )
-                              : null,
-                        ),
+                        RiseIn(progress: _timeline.footer, child: _footer(theme)),
                         const SizedBox(height: 24),
                       ],
                     ),
@@ -82,12 +104,54 @@ class SplashScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _footer(ThemeData theme) {
+    return Column(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: widget.isCheckingSession ? null : widget.onStart,
+            child: const Text('Commencer'),
+          ),
+        ),
+        const SizedBox(height: 20),
+        SizedBox(
+          height: 22,
+          child: widget.isCheckingSession
+              ? Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    'Vérification de la session…',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                    ),
+                  ),
+                )
+              : null,
+        ),
+      ],
+    );
+  }
 }
 
 /// The app icon tile above the wordmark, read as a single "kaquiz" label.
+/// The radar is drawn around the tile, beyond its bounds.
 class _Brand extends StatelessWidget {
-  const _Brand({required this.tileSize, required this.symbolSize, required this.wordmarkWidth});
+  const _Brand({
+    required this.timeline,
+    required this.tileSize,
+    required this.symbolSize,
+    required this.wordmarkWidth,
+  });
 
+  /// How far the radar reaches beyond the tile, on each side.
+  static const _radarReach = 220.0;
+
+  /// How high above its place the logo starts its descent.
+  static const _drop = 56.0;
+
+  final SplashTimeline timeline;
   final double tileSize;
   final double symbolSize;
   final double wordmarkWidth;
@@ -100,25 +164,57 @@ class _Brand extends StatelessWidget {
       child: ExcludeSemantics(
         child: Column(
           children: [
-            Container(
-              width: tileSize,
-              height: tileSize,
-              decoration: BoxDecoration(
-                color: AppColors.ink,
-                borderRadius: BorderRadius.circular(tileSize / 4),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 40, offset: const Offset(0, 16)),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: SvgPicture.asset('assets/brand/kaquiz-symbol-white.svg', width: symbolSize, height: symbolSize),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: -_radarReach,
+                  top: -_radarReach,
+                  right: -_radarReach,
+                  bottom: -_radarReach,
+                  child: CustomPaint(painter: RadarPainter(timeline: timeline, tileSize: tileSize)),
+                ),
+                AnimatedBuilder(
+                  animation: timeline.tile,
+                  builder: (context, child) {
+                    final t = timeline.tile.value;
+                    return Opacity(
+                      opacity: timeline.tileFade.value,
+                      child: Transform.translate(
+                        offset: Offset(0, -_drop * (1 - t)),
+                        child: Transform.scale(scale: 1.2 - 0.2 * t, child: child),
+                      ),
+                    );
+                  },
+                  child: _tile(),
+                ),
+              ],
             ),
             const SizedBox(height: 28),
-            SvgPicture.asset('assets/brand/kaquiz-wordmark-white.svg', width: wordmarkWidth),
+            RiseIn(
+              progress: timeline.wordmark,
+              child: SvgPicture.asset('assets/brand/kaquiz-wordmark-white.svg', width: wordmarkWidth),
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _tile() {
+    return Container(
+      width: tileSize,
+      height: tileSize,
+      decoration: BoxDecoration(
+        color: AppColors.ink,
+        borderRadius: BorderRadius.circular(tileSize / 4),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 40, offset: const Offset(0, 16)),
+        ],
+      ),
+      alignment: Alignment.center,
+      child: SvgPicture.asset('assets/brand/kaquiz-symbol-white.svg', width: symbolSize, height: symbolSize),
     );
   }
 }
