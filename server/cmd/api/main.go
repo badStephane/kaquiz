@@ -59,7 +59,8 @@ func run(ctx context.Context, getenv func(string) string) error {
 	if err := db.Migrate(ctx, pool); err != nil {
 		return err
 	}
-	handler := httpapi.NewRouter(httpapi.Deps{Google: google, Users: store.New(pool), Tokens: tokens})
+	queries := store.New(pool)
+	handler := httpapi.NewRouter(httpapi.Deps{Google: google, Users: queries, UserSearch: queries, Tokens: tokens})
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

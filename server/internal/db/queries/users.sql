@@ -25,3 +25,24 @@ SET name       = COALESCE(sqlc.narg(name), name),
     updated_at = now()
 WHERE id = @id
 RETURNING *;
+
+-- name: FindUserByEmail :one
+-- Friend search (GET /users?email=): exact match ignoring case, with the
+-- found user's relation to the caller. invites_pair_key and the friendship
+-- trigger keep the three cases exclusive; friend is checked first anyway.
+SELECT u.id, u.email, u.name, u.avatar_url,
+       (CASE
+            WHEN EXISTS (SELECT 1 FROM friendships f
+                         WHERE f.user_low  = LEAST(u.id, sqlc.arg(caller_id)::bigint)
+                           AND f.user_high = GREATEST(u.id, sqlc.arg(caller_id)::bigint))
+                THEN 'friend'
+            WHEN EXISTS (SELECT 1 FROM invites i
+                         WHERE i.sender_id = sqlc.arg(caller_id)::bigint AND i.recipient_id = u.id)
+                THEN 'invite_sent'
+            WHEN EXISTS (SELECT 1 FROM invites i
+                         WHERE i.sender_id = u.id AND i.recipient_id = sqlc.arg(caller_id)::bigint)
+                THEN 'invite_received'
+            ELSE 'none'
+        END)::text AS relation
+FROM users u
+WHERE lower(u.email) = lower(sqlc.arg(email));
