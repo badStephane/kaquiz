@@ -1,8 +1,20 @@
 swagger: "2.0"
 info:
-  title: Friend Tracker API
-  description: API for tracking friends' locations and sending invitations
-  version: "1.0.0"
+  title: Friend Tracker API (kaquiz)
+  description: |
+    API for tracking friends' locations and sending invitations.
+
+    Version 1.1.0 extends the original 1.0.0 contract without breaking it:
+    every original route, parameter and response field is kept.
+    Added in 1.1.0 (marked "[1.1]" in summaries):
+      - GET /users/me and GET /users?email= (search by email, required by the brief)
+      - explicit error codes for invites (400 self invite, 409 duplicate or already friends)
+      - user settings: proximity_alerts and share_day
+      - pings ("Faire signe"): POST /pings/{friend_id}, GET /pings
+      - day history: GET /friends/{id}/history
+    Proximity alerts (< 500 m) are computed by the app from GET /friends,
+    so they need no extra route.
+  version: "1.1.0"
 host: example.com
 basePath: /api
 schemes:
@@ -11,11 +23,19 @@ consumes:
   - application/json
 produces:
   - application/json
+
+securityDefinitions:
+  Bearer:
+    type: apiKey
+    name: authorization
+    in: header
+    description: Access token returned by POST /auth.
+
 paths:
   /auth:
     post:
       summary: Authenticate user via Google
-      description: Authenticate the user using their Google account and return an access token
+      description: Authenticate the user using their Google account and return an access token. The user is created on first login.
       parameters:
         - name: id_token
           in: body
@@ -23,6 +43,7 @@ paths:
           required: true
           schema:
             type: object
+            required: [id_token]
             properties:
               id_token:
                 type: string
@@ -41,8 +62,10 @@ paths:
 
   /users:
     put:
-      summary: Update user's avatar and name
-      description: Update the user's avatar and name with the specified values
+      summary: Update user's avatar, name and settings
+      description: Update the user's avatar and name with the specified values. [1.1] Also updates the privacy settings. Every field is optional; missing fields are left unchanged.
+      security:
+        - Bearer: []
       parameters:
         - name: authorization
           in: header
@@ -57,28 +80,93 @@ paths:
             properties:
               avatar:
                 type: string
-                description: The new avatar image for the user
+                description: The new avatar image for the user (URL)
               name:
-                description: The new name for the user
                 type: string
+                maxLength: 30
+                description: The new name for the user
+              proximity_alerts:
+                type: boolean
+                description: "[1.1] Receive an alert when a friend is less than 500 m away"
+              share_day:
+                type: boolean
+                description: "[1.1] Let friends see the places visited today (kept 24 h)"
       responses:
         200:
           description: User info
+          schema:
+            $ref: "#/definitions/Me"
+        400:
+          description: "[1.1] Invalid value (for example a name longer than 30 characters)"
+        401:
+          description: Unauthorized request
+        500:
+          description: Internal server error
+    get:
+      summary: "[1.1] Find a user by email"
+      description: Exact, case-insensitive search by email. Used by the "Ajouter un ami" screen. Returns the relation between the current user and the user found, so the app can show the right button.
+      security:
+        - Bearer: []
+      parameters:
+        - name: authorization
+          in: header
+          description: Access token to authorize request
+          required: true
+          type: string
+        - name: email
+          in: query
+          description: Full email address of the user to find
+          required: true
+          type: string
+          format: email
+      responses:
+        200:
+          description: User found
           schema:
             type: object
             properties:
               id:
                 type: integer
-                description: The ID of the user
               name:
                 type: string
-                description: The name of the user
               avatar:
                 type: string
-                description: The URL of the user's avatar image
               email:
                 type: string
-                description: The email address of the user
+              relation:
+                type: string
+                enum: [none, friend, invite_sent, invite_received]
+                description: |
+                  none: no link, the app shows "Envoyer une demande".
+                  friend: already friends, the app shows "Voir sur la carte".
+                  invite_sent: an invite is pending, the app shows "Demande envoyée".
+                  invite_received: this user invited you, the app shows "Accepter sa demande".
+        400:
+          description: Malformed email, or the email is the current user's own address
+        401:
+          description: Unauthorized request
+        404:
+          description: No user with this email
+        500:
+          description: Internal server error
+
+  /users/me:
+    get:
+      summary: "[1.1] Get the current user's profile"
+      description: Called after login and on the Profil screen.
+      security:
+        - Bearer: []
+      parameters:
+        - name: authorization
+          in: header
+          description: Access token to authorize request
+          required: true
+          type: string
+      responses:
+        200:
+          description: Current user
+          schema:
+            $ref: "#/definitions/Me"
         401:
           description: Unauthorized request
         500:
@@ -87,7 +175,9 @@ paths:
   /locations:
     post:
       summary: Submit user's location
-      description: Submit the user's current location to update their last known location
+      description: Submit the user's current location to update their last known location. The app calls it every 5 seconds while it is open. [1.1] When share_day is on, the server also keeps the point in the day history for 24 h.
+      security:
+        - Bearer: []
       parameters:
         - name: authorization
           in: header
@@ -100,16 +190,23 @@ paths:
           required: true
           schema:
             type: object
+            required: [latitude, longitude]
             properties:
               latitude:
                 type: number
+                minimum: -90
+                maximum: 90
                 description: The user's current latitude
               longitude:
                 type: number
-                description: The user's current latitude
+                minimum: -180
+                maximum: 180
+                description: The user's current longitude
       responses:
         200:
           description: Location updated successfully
+        400:
+          description: "[1.1] Latitude or longitude out of range"
         401:
           description: Unauthorized request
         500:
@@ -119,6 +216,8 @@ paths:
     post:
       summary: Send invite to friend
       description: Send an invitation to become friends with the specified user
+      security:
+        - Bearer: []
       parameters:
         - name: authorization
           in: header
@@ -133,16 +232,22 @@ paths:
       responses:
         200:
           description: Invitation sent successfully
+        400:
+          description: "[1.1] You cannot invite yourself"
         401:
           description: Unauthorized request
         404:
           description: User not found
+        409:
+          description: "[1.1] An invitation between these two users already exists, or they are already friends"
         500:
           description: Internal server error
 
     get:
       summary: Get incoming and outgoing invites for user
-      description: Get a list of all incoming and outgoing invites for the user
+      description: Get a list of all incoming and outgoing invites for the user. [1.1] The user is taken from the access token; user_id must be the current user's id, otherwise 403.
+      security:
+        - Bearer: []
       parameters:
         - name: authorization
           in: header
@@ -151,7 +256,7 @@ paths:
           type: string
         - name: user_id
           in: path
-          description: The ID of the user who sent the invitation
+          description: The ID of the current user
           required: true
           type: integer
       responses:
@@ -169,17 +274,7 @@ paths:
                       type: integer
                       description: The ID of the invitation
                     sender:
-                      type: object
-                      properties:
-                        id:
-                          type: integer
-                          description: The ID of the user who sent the invitation
-                        name:
-                          type: string
-                          description: The name of the user who sent the invitation
-                        avatar:
-                          type: string
-                          description: The URL of the avatar image of the user who sent the invitation
+                      $ref: "#/definitions/UserSummary"
                     created_at:
                       type: string
                       format: date-time
@@ -193,23 +288,15 @@ paths:
                       type: integer
                       description: The ID of the invitation
                     recipient:
-                      type: object
-                      properties:
-                        id:
-                          type: integer
-                          description: The ID of the user who received the invitation
-                        name:
-                          type: string
-                          description: The name of the user who received the invitation
-                        avatar:
-                          type: string
-                          description: The URL of the avatar image of the user who received the invitation
+                      $ref: "#/definitions/UserSummary"
                     created_at:
                       type: string
                       format: date-time
                       description: The date and time the invitation was created
         401:
           description: Unauthorized request
+        403:
+          description: "[1.1] user_id is not the current user"
         500:
           description: Internal server error
 
@@ -217,6 +304,8 @@ paths:
     post:
       summary: Decline invite from user
       description: Decline the invitation from the specified user to become friends
+      security:
+        - Bearer: []
       parameters:
         - name: authorization
           in: header
@@ -242,6 +331,8 @@ paths:
     post:
       summary: Accept invite from user
       description: Accept the invitation from the specified user to become friends
+      security:
+        - Bearer: []
       parameters:
         - name: authorization
           in: header
@@ -262,10 +353,13 @@ paths:
           description: Invitation not found
         500:
           description: Internal server error
+
   /friends/{id}:
     delete:
       summary: Delete friend from user's friend list
-      description: Delete the specified user from the current user's friend list
+      description: Delete the specified user from the current user's friend list. The friendship is removed for both users.
+      security:
+        - Bearer: []
       parameters:
         - name: authorization
           in: header
@@ -286,10 +380,65 @@ paths:
           description: Friend not found
         500:
           description: Internal server error
+
+  /friends/{id}/history:
+    get:
+      summary: "[1.1] Get a friend's day"
+      description: Places visited by the friend in the last 24 hours, newest first. Consecutive points close to each other are merged into one stop. Empty if the friend turned share_day off.
+      security:
+        - Bearer: []
+      parameters:
+        - name: authorization
+          in: header
+          description: Access token to authorize request
+          required: true
+          type: string
+        - name: id
+          in: path
+          description: The ID of the friend
+          required: true
+          type: integer
+      responses:
+        200:
+          description: Stops of the day
+          schema:
+            type: object
+            properties:
+              shared:
+                type: boolean
+                description: false when the friend does not share their day
+              stops:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    latitude:
+                      type: number
+                    longitude:
+                      type: number
+                    place:
+                      type: string
+                      description: Readable place name from reverse geocoding, may be empty
+                    arrived_at:
+                      type: string
+                      format: date-time
+                    left_at:
+                      type: string
+                      format: date-time
+                      description: Empty for the current position
+        401:
+          description: Unauthorized request
+        404:
+          description: Friend not found
+        500:
+          description: Internal server error
+
   /friends:
     get:
       summary: Get last locations of all friends
-      description: Get the last known location of all friends for the current user
+      description: Get the last known location of all friends for the current user. The app refreshes it every 5 seconds while open and computes distances and proximity alerts from it.
+      security:
+        - Bearer: []
       parameters:
         - name: authorization
           in: header
@@ -315,13 +464,14 @@ paths:
                   description: The URL of the avatar image of the friend
                 location:
                   type: object
+                  description: Null when the friend has never sent a location
                   properties:
                     latitude:
                       type: string
-                      description: The latitude of the friend's last known location
+                      description: The latitude of the friend's last known location (kept as a string for compatibility with 1.0.0)
                     longitude:
                       type: string
-                      description: The longitude of the friend's last known location
+                      description: The longitude of the friend's last known location (kept as a string for compatibility with 1.0.0)
                     timestamp:
                       type: string
                       format: date-time
@@ -330,3 +480,103 @@ paths:
           description: Unauthorized request
         500:
           description: Internal server error
+
+  /pings/{friend_id}:
+    post:
+      summary: "[1.1] Wave at a friend (Faire signe)"
+      description: Sends a ping to a friend. Limited to one ping per friend per minute.
+      security:
+        - Bearer: []
+      parameters:
+        - name: authorization
+          in: header
+          description: Access token to authorize request
+          required: true
+          type: string
+        - name: friend_id
+          in: path
+          description: The ID of the friend
+          required: true
+          type: integer
+      responses:
+        200:
+          description: Ping sent
+        401:
+          description: Unauthorized request
+        404:
+          description: Friend not found
+        429:
+          description: A ping was already sent to this friend less than a minute ago
+        500:
+          description: Internal server error
+
+  /pings:
+    get:
+      summary: "[1.1] Get received pings"
+      description: Pings received since the given time. The app polls it with the same 5 second timer as GET /friends and shows the "vous fait signe" card.
+      security:
+        - Bearer: []
+      parameters:
+        - name: authorization
+          in: header
+          description: Access token to authorize request
+          required: true
+          type: string
+        - name: since
+          in: query
+          description: Only pings created after this time. Defaults to the last 10 minutes.
+          required: false
+          type: string
+          format: date-time
+      responses:
+        200:
+          description: Received pings, newest first
+          schema:
+            type: array
+            items:
+              type: object
+              properties:
+                id:
+                  type: integer
+                sender:
+                  $ref: "#/definitions/UserSummary"
+                created_at:
+                  type: string
+                  format: date-time
+        401:
+          description: Unauthorized request
+        500:
+          description: Internal server error
+
+definitions:
+  UserSummary:
+    type: object
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      avatar:
+        type: string
+        description: URL of the avatar image
+  Me:
+    type: object
+    properties:
+      id:
+        type: integer
+        description: The ID of the user
+      name:
+        type: string
+        description: The name of the user
+      avatar:
+        type: string
+        description: The URL of the user's avatar image
+      email:
+        type: string
+        description: The email address of the user
+      proximity_alerts:
+        type: boolean
+        description: "[1.1] Proximity alerts on or off (default true)"
+      share_day:
+        type: boolean
+        description: "[1.1] Day history shared with friends (default true)"
