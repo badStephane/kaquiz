@@ -11,11 +11,12 @@ const basePath = "/api"
 
 // Deps are the services the handlers use.
 type Deps struct {
-	Google   googleVerifier
-	Users    userStore
-	Accounts accountStore
-	Invites  inviteStore
-	Tokens   *auth.TokenIssuer
+	Google    googleVerifier
+	Users     userStore
+	Accounts  accountStore
+	Invites   inviteStore
+	Locations locationStore
+	Tokens    *auth.TokenIssuer
 }
 
 // NewRouter returns the API's handler. Every route other than POST /auth
@@ -36,5 +37,8 @@ func NewRouter(d Deps) http.Handler {
 	mux.Handle("GET "+basePath+"/invites/{user_id}", signedIn(http.HandlerFunc(invites.list)))
 	mux.Handle("POST "+basePath+"/invites/{user_id}/accept", signedIn(http.HandlerFunc(invites.accept)))
 	mux.Handle("POST "+basePath+"/invites/{user_id}/decline", signedIn(http.HandlerFunc(invites.decline)))
+
+	locations := locationsHandler{locations: d.Locations}
+	mux.Handle("POST "+basePath+"/locations", signedIn(http.HandlerFunc(locations.submit)))
 	return mux
 }
