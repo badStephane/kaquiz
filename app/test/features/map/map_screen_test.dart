@@ -27,9 +27,12 @@ class MapHarness {
   final sender = FakeLocationSender();
   late final LocationHeartbeat heartbeat;
 
-  Future<void> pump(WidgetTester tester, {MapTiles? tiles}) async {
+  Future<void> pump(WidgetTester tester, {MapTiles? tiles, ThemeMode themeMode = ThemeMode.light}) async {
     addTearDown(heartbeat.dispose);
     await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.light(),
+      darkTheme: ThemeData.dark(),
+      themeMode: themeMode,
       home: Scaffold(body: MapScreen(heartbeat: heartbeat, permissions: permissions, tiles: tiles)),
     ));
     heartbeat.start();
@@ -123,6 +126,15 @@ void main() {
     final layer = tester.widget<TileLayer>(find.byType(TileLayer));
     expect(layer.urlTemplate, contains('basemaps.cartocdn.com/rastertiles/voyager/'));
     expect(find.text('© OpenStreetMap contributors © CARTO'), findsOneWidget);
+  });
+
+  testWidgets('draws the dark labels on their own layer, above the base map', (tester) async {
+    await MapHarness().pump(tester, tiles: MapTiles.fromApiKey('test-key'), themeMode: ThemeMode.dark);
+
+    final layers = tester.widgetList<TileLayer>(find.byType(TileLayer)).map((l) => l.urlTemplate).toList();
+    expect(layers, hasLength(2));
+    expect(layers.first, contains('/dark_nolabels/'));
+    expect(layers.last, contains('/dark_only_labels/'));
   });
 
   testWidgets('draws no tiles and no attribution without a tile source', (tester) async {

@@ -10,11 +10,21 @@ void main() {
         tiles.urlTemplate(isDark: false),
         'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=abc',
       );
+      expect(tiles.labelsUrlTemplate(isDark: false), isNull);
+      expect(tiles.hasDarkStyle, isTrue);
+    });
+
+    test('splits the dark style so its faint labels can be drawn brighter on top', () {
+      final tiles = MapTiles.fromApiKey('abc');
+
       expect(
         tiles.urlTemplate(isDark: true),
-        'https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key=abc',
+        'https://basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}{r}.png?key=abc',
       );
-      expect(tiles.hasDarkStyle, isTrue);
+      expect(
+        tiles.labelsUrlTemplate(isDark: true),
+        'https://basemaps.cartocdn.com/rastertiles/dark_only_labels/{z}/{x}/{y}{r}.png?key=abc',
+      );
       expect(tiles.hasRetina, isTrue);
       expect(tiles.attribution, '© OpenStreetMap contributors © CARTO');
     });
@@ -31,6 +41,7 @@ void main() {
 
         expect(tiles.urlTemplate(isDark: false), 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
         expect(tiles.urlTemplate(isDark: true), 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+        expect(tiles.labelsUrlTemplate(isDark: true), isNull);
         expect(tiles.hasDarkStyle, isFalse);
         expect(tiles.hasRetina, isFalse);
         expect(tiles.attribution, '© OpenStreetMap contributors');
