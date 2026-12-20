@@ -16,17 +16,28 @@ import (
 
 const callerID int64 = 7
 
-type fakeFinder struct {
+type fakeAccounts struct {
+	// FindUserByEmail
 	row    store.FindUserByEmailRow
 	err    error
 	got    *store.FindUserByEmailParams
 	called bool
+
+	// GetUserByID
+	user    store.User
+	userErr error
+	gotID   *int64
 }
 
-func (f *fakeFinder) FindUserByEmail(_ context.Context, p store.FindUserByEmailParams) (store.FindUserByEmailRow, error) {
+func (f *fakeAccounts) FindUserByEmail(_ context.Context, p store.FindUserByEmailParams) (store.FindUserByEmailRow, error) {
 	f.called = true
 	f.got = &p
 	return f.row, f.err
+}
+
+func (f *fakeAccounts) GetUserByID(_ context.Context, id int64) (store.User, error) {
+	f.gotID = &id
+	return f.user, f.userErr
 }
 
 type searchBody struct {
@@ -37,14 +48,14 @@ type searchBody struct {
 	Relation string `json:"relation"`
 }
 
-func newSearchRouter(t *testing.T, finder userFinder) (http.Handler, string) {
+func newSearchRouter(t *testing.T, finder accountStore) (http.Handler, string) {
 	t.Helper()
 	tokens := newTestTokens(t)
 	token, err := tokens.Issue(callerID)
 	if err != nil {
 		t.Fatalf("issue token: %v", err)
 	}
-	return NewRouter(Deps{Tokens: tokens, UserSearch: finder}), token
+	return NewRouter(Deps{Tokens: tokens, Accounts: finder}), token
 }
 
 func searchUser(t *testing.T, h http.Handler, token, email string) *httptest.ResponseRecorder {
@@ -59,7 +70,7 @@ func searchUser(t *testing.T, h http.Handler, token, email string) *httptest.Res
 }
 
 func TestSearchUserRequiresAccessToken(t *testing.T) {
-	finder := &fakeFinder{}
+	finder := &fakeAccounts{}
 	h, _ := newSearchRouter(t, finder)
 
 	rec := searchUser(t, h, "", "bob@example.com")
@@ -74,7 +85,7 @@ func TestSearchUserRequiresAccessToken(t *testing.T) {
 
 func TestSearchUserReturnsTheUserAndTheRelation(t *testing.T) {
 	avatar := "https://example.com/bob.png"
-	finder := &fakeFinder{row: store.FindUserByEmailRow{
+	finder := &fakeAccounts{row: store.FindUserByEmailRow{
 		ID: 42, Email: "bob@example.com", Name: "Bob", AvatarUrl: &avatar, Relation: "invite_sent",
 	}}
 	h, token := newSearchRouter(t, finder)
@@ -98,7 +109,7 @@ func TestSearchUserReturnsTheUserAndTheRelation(t *testing.T) {
 }
 
 func TestSearchUserWithoutAvatarReturnsAnEmptyAvatar(t *testing.T) {
-	finder := &fakeFinder{row: store.FindUserByEmailRow{ID: 42, Email: "bob@example.com", Relation: "none"}}
+	finder := &fakeAccounts{row: store.FindUserByEmailRow{ID: 42, Email: "bob@example.com", Relation: "none"}}
 	h, token := newSearchRouter(t, finder)
 
 	rec := searchUser(t, h, token, "bob@example.com")
@@ -120,7 +131,7 @@ func TestSearchUserRejectsMalformedEmails(t *testing.T) {
 		"bob@example.com, eve@example.com",
 		strings.Repeat("a", 250) + "@example.com",
 	} {
-		finder := &fakeFinder{}
+		finder := &fakeAccounts{}
 		h, token := newSearchRouter(t, finder)
 
 		rec := searchUser(t, h, token, email)
@@ -135,7 +146,7 @@ func TestSearchUserRejectsMalformedEmails(t *testing.T) {
 }
 
 func TestSearchUserUnknownEmailIsNotFound(t *testing.T) {
-	h, token := newSearchRouter(t, &fakeFinder{err: pgx.ErrNoRows})
+	h, token := newSearchRouter(t, &fakeAccounts{err: pgx.ErrNoRows})
 
 	rec := searchUser(t, h, token, "nobody@example.com")
 
@@ -145,7 +156,7 @@ func TestSearchUserUnknownEmailIsNotFound(t *testing.T) {
 }
 
 func TestSearchUserOwnEmailIsBadRequest(t *testing.T) {
-	finder := &fakeFinder{row: store.FindUserByEmailRow{ID: callerID, Email: "me@example.com", Relation: "none"}}
+	finder := &fakeAccounts{row: store.FindUserByEmailRow{ID: callerID, Email: "me@example.com", Relation: "none"}}
 	h, token := newSearchRouter(t, finder)
 
 	rec := searchUser(t, h, token, "me@example.com")
@@ -156,7 +167,7 @@ func TestSearchUserOwnEmailIsBadRequest(t *testing.T) {
 }
 
 func TestSearchUserHidesInternalErrors(t *testing.T) {
-	h, token := newSearchRouter(t, &fakeFinder{err: errors.New("connection reset by db.internal:5432")})
+	h, token := newSearchRouter(t, &fakeAccounts{err: errors.New("connection reset by db.internal:5432")})
 
 	rec := searchUser(t, h, token, "bob@example.com")
 
@@ -169,7 +180,7 @@ func TestSearchUserHidesInternalErrors(t *testing.T) {
 }
 
 func TestSearchUserOnlyAcceptsGet(t *testing.T) {
-	h, token := newSearchRouter(t, &fakeFinder{})
+	h, token := newSearchRouter(t, &fakeAccounts{})
 	req := httptest.NewRequest(http.MethodPost, "/api/users?email=bob@example.com", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
@@ -214,7 +225,7 @@ func TestSearchUserRelationsAgainstTheDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := NewRouter(Deps{Tokens: tokens, UserSearch: q})
+	h := NewRouter(Deps{Tokens: tokens, Accounts: q})
 
 	for email, want := range map[string]string{
 		"BOB@Example.com":  "invite_sent",
@@ -236,5 +247,115 @@ func TestSearchUserRelationsAgainstTheDatabase(t *testing.T) {
 	}
 	if rec := searchUser(t, h, token, "zoe@example.com"); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown email: status = %d, want 404", rec.Code)
+	}
+}
+
+type meBody struct {
+	ID              int64  `json:"id"`
+	Name            string `json:"name"`
+	Avatar          string `json:"avatar"`
+	Email           string `json:"email"`
+	ProximityAlerts bool   `json:"proximity_alerts"`
+	ShareDay        bool   `json:"share_day"`
+}
+
+func getMe(t *testing.T, h http.Handler, token string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/users/me", nil)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestMeRequiresAccessToken(t *testing.T) {
+	accounts := &fakeAccounts{}
+	h, _ := newSearchRouter(t, accounts)
+
+	rec := getMe(t, h, "")
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", rec.Code)
+	}
+	if accounts.gotID != nil {
+		t.Fatal("the database must not be queried without a valid token")
+	}
+}
+
+func TestMeReturnsTheCallersProfile(t *testing.T) {
+	avatar := "https://example.com/me.png"
+	accounts := &fakeAccounts{user: store.User{
+		ID: callerID, GoogleSub: "sub-me", Email: "me@example.com", Name: "Me",
+		AvatarUrl: &avatar, ProximityAlerts: false, ShareDay: true,
+	}}
+	h, token := newSearchRouter(t, accounts)
+
+	rec := getMe(t, h, token)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body)
+	}
+	want := meBody{ID: callerID, Name: "Me", Avatar: avatar, Email: "me@example.com", ProximityAlerts: false, ShareDay: true}
+	if got := decodeBody[meBody](t, rec); got != want {
+		t.Fatalf("body = %+v, want %+v", got, want)
+	}
+	if accounts.gotID == nil || *accounts.gotID != callerID {
+		t.Fatalf("loaded user %v, want the caller %d", accounts.gotID, callerID)
+	}
+	if strings.Contains(rec.Body.String(), "sub-me") {
+		t.Fatalf("body leaks the Google subject: %s", rec.Body)
+	}
+	if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Fatalf("Cache-Control = %q, want no-store", cc)
+	}
+}
+
+// A valid token for a user that no longer exists: the app must sign in again.
+func TestMeForADeletedUserIsUnauthorized(t *testing.T) {
+	h, token := newSearchRouter(t, &fakeAccounts{userErr: pgx.ErrNoRows})
+
+	rec := getMe(t, h, token)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", rec.Code)
+	}
+}
+
+func TestMeHidesInternalErrors(t *testing.T) {
+	h, token := newSearchRouter(t, &fakeAccounts{userErr: errors.New("connection reset by db.internal:5432")})
+
+	rec := getMe(t, h, token)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), "db.internal") {
+		t.Fatalf("body leaks the cause: %s", rec.Body)
+	}
+}
+
+func TestMeAgainstTheDatabaseHasSettingsOnByDefault(t *testing.T) {
+	q := newTestQueries(t, "kaquiz_http_me")
+	ctx := context.Background()
+	avatar := "https://example.com/ana.png"
+	ana, err := q.UpsertUserFromGoogle(ctx, store.UpsertUserFromGoogleParams{
+		GoogleSub: "sub-ana", Email: "ana@example.com", Name: "Ana", AvatarUrl: &avatar,
+	})
+	if err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	tokens := newTestTokens(t)
+	token, err := tokens.Issue(ana.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := getMe(t, NewRouter(Deps{Tokens: tokens, Accounts: q}), token)
+
+	want := meBody{ID: ana.ID, Name: "Ana", Avatar: avatar, Email: "ana@example.com", ProximityAlerts: true, ShareDay: true}
+	if got := decodeBody[meBody](t, rec); rec.Code != http.StatusOK || got != want {
+		t.Fatalf("status %d, body %+v; want 200 and %+v", rec.Code, got, want)
 	}
 }

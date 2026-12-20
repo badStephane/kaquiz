@@ -58,7 +58,7 @@ func (q *Queries) FindUserByEmail(ctx context.Context, arg FindUserByEmailParams
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, google_sub, email, name, avatar_url, created_at, updated_at FROM users WHERE lower(email) = lower($1)
+SELECT id, google_sub, email, name, avatar_url, created_at, updated_at, proximity_alerts, share_day FROM users WHERE lower(email) = lower($1)
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -72,12 +72,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.AvatarUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ProximityAlerts,
+		&i.ShareDay,
 	)
 	return i, err
 }
 
 const getUserByGoogleSub = `-- name: GetUserByGoogleSub :one
-SELECT id, google_sub, email, name, avatar_url, created_at, updated_at FROM users WHERE google_sub = $1
+SELECT id, google_sub, email, name, avatar_url, created_at, updated_at, proximity_alerts, share_day FROM users WHERE google_sub = $1
 `
 
 func (q *Queries) GetUserByGoogleSub(ctx context.Context, googleSub string) (User, error) {
@@ -91,12 +93,14 @@ func (q *Queries) GetUserByGoogleSub(ctx context.Context, googleSub string) (Use
 		&i.AvatarUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ProximityAlerts,
+		&i.ShareDay,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, google_sub, email, name, avatar_url, created_at, updated_at FROM users WHERE id = $1
+SELECT id, google_sub, email, name, avatar_url, created_at, updated_at, proximity_alerts, share_day FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
@@ -110,6 +114,8 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 		&i.AvatarUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ProximityAlerts,
+		&i.ShareDay,
 	)
 	return i, err
 }
@@ -120,7 +126,7 @@ SET name       = COALESCE($1, name),
     avatar_url = COALESCE($2, avatar_url),
     updated_at = now()
 WHERE id = $3
-RETURNING id, google_sub, email, name, avatar_url, created_at, updated_at
+RETURNING id, google_sub, email, name, avatar_url, created_at, updated_at, proximity_alerts, share_day
 `
 
 type UpdateUserProfileParams struct {
@@ -141,6 +147,8 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.AvatarUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ProximityAlerts,
+		&i.ShareDay,
 	)
 	return i, err
 }
@@ -151,7 +159,7 @@ VALUES ($1, $2, $3, $4)
 ON CONFLICT (google_sub) DO UPDATE
     SET email = EXCLUDED.email,
         updated_at = now()
-RETURNING id, google_sub, email, name, avatar_url, created_at, updated_at
+RETURNING id, google_sub, email, name, avatar_url, created_at, updated_at, proximity_alerts, share_day
 `
 
 type UpsertUserFromGoogleParams struct {
@@ -179,6 +187,8 @@ func (q *Queries) UpsertUserFromGoogle(ctx context.Context, arg UpsertUserFromGo
 		&i.AvatarUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ProximityAlerts,
+		&i.ShareDay,
 	)
 	return i, err
 }
