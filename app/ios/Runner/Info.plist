@@ -22,6 +22,24 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<!-- Reversed iOS OAuth client id: Google Sign-In returns to the app through it. -->
+				<string>com.googleusercontent.apps.1017575695908-9mu6qb7ddi411m5e18ml57ll9h3oftnr</string>
+			</array>
+		</dict>
+	</array>
+	<!-- iOS OAuth client: identifies the app to Google Sign-In. -->
+	<key>GIDClientID</key>
+	<string>1017575695908-9mu6qb7ddi411m5e18ml57ll9h3oftnr.apps.googleusercontent.com</string>
+	<!-- Web OAuth client: the ID token's audience, checked by the server (GOOGLE_CLIENT_IDS). -->
+	<key>GIDServerClientID</key>
+	<string>1017575695908-se5luafgmtrvgfroco51q1i9trg0p1lt.apps.googleusercontent.com</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
