@@ -7,14 +7,25 @@ import 'features/auth/data/auth_controller.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/google_id_token_source.dart';
 import 'features/auth/data/token_store.dart';
+import 'features/location/location_service.dart';
+import 'features/onboarding/data/onboarding_controller.dart';
+import 'features/onboarding/data/onboarding_store.dart';
+import 'features/profile/data/profile_repository.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  final api = ApiClient(baseUrl: Env.apiBaseUrl);
+  final tokens = SecureTokenStore();
   final auth = AuthController(AuthRepository(
     google: GoogleSignInIdTokenSource(serverClientId: Env.googleServerClientId),
-    api: ApiClient(baseUrl: Env.apiBaseUrl),
-    tokens: SecureTokenStore(),
+    api: api,
+    tokens: tokens,
   ));
-  runApp(KaquizApp(auth: auth));
+  runApp(KaquizApp(
+    auth: auth,
+    onboarding: OnboardingController(SecureOnboardingStore()),
+    profile: ProfileRepository(api: api, tokens: tokens),
+    permissions: const GeolocatorLocationPermissions(),
+  ));
   auth.restore();
 }

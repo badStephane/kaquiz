@@ -114,4 +114,62 @@ void main() {
 
     expect(error.isNetworkError, isTrue);
   });
+
+  test('gets JSON with the bearer token and no body', () async {
+    late http.Request sent;
+    final client = clientWith((request) async {
+      sent = request;
+      return http.Response('{"id":7}', 200);
+    });
+
+    final body = await client.getJson('/users/me', accessToken: 'server-token');
+
+    expect(body, {'id': 7});
+    expect(sent.method, 'GET');
+    expect(sent.url.toString(), 'http://server:8080/api/users/me');
+    expect(sent.headers['Authorization'], 'Bearer server-token');
+    expect(sent.body, isEmpty);
+  });
+
+  test('puts JSON with the bearer token', () async {
+    late http.Request sent;
+    final client = clientWith((request) async {
+      sent = request;
+      return http.Response('{"name":"Ana"}', 200);
+    });
+
+    final body = await client.putJson('/users', {'name': 'Ana'}, accessToken: 'server-token');
+
+    expect(body, {'name': 'Ana'});
+    expect(sent.method, 'PUT');
+    expect(sent.url.toString(), 'http://server:8080/api/users');
+    expect(jsonDecode(sent.body), {'name': 'Ana'});
+    expect(sent.headers['Authorization'], 'Bearer server-token');
+  });
+
+  test('keeps accented text intact', () async {
+    late http.Request sent;
+    final client = clientWith((request) async {
+      sent = request;
+      return http.Response.bytes(utf8.encode('{"name":"Stéphane"}'), 200,
+          headers: {'content-type': 'application/json; charset=utf-8'});
+    });
+
+    final body = await client.putJson('/users', {'name': 'Stéphane'}, accessToken: 't');
+
+    expect(jsonDecode(utf8.decode(sent.bodyBytes)), {'name': 'Stéphane'});
+    expect(body['name'], 'Stéphane');
+  });
+
+  test('reads UTF-8 even when the server names no charset', () async {
+    final client = clientWith((_) async => http.Response.bytes(
+          utf8.encode('{"name":"Stéphane"}'),
+          200,
+          headers: {'content-type': 'application/json'},
+        ));
+
+    final body = await client.getJson('/users/me', accessToken: 't');
+
+    expect(body['name'], 'Stéphane');
+  });
 }

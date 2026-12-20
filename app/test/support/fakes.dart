@@ -1,5 +1,7 @@
 import 'package:kaquiz/features/auth/data/google_id_token_source.dart';
 import 'package:kaquiz/features/auth/data/token_store.dart';
+import 'package:kaquiz/features/location/location_service.dart';
+import 'package:kaquiz/features/onboarding/data/onboarding_store.dart';
 
 /// Stands in for Google Sign-In: returns [idToken] (null means the user
 /// cancelled), or throws [error].
@@ -42,4 +44,56 @@ class MemoryTokenStore implements TokenStore {
 
   @override
   Future<void> clear() async => token = null;
+}
+
+/// Keeps the onboarding flag in memory.
+class MemoryOnboardingStore implements OnboardingStore {
+  MemoryOnboardingStore({this.done = false});
+
+  bool done;
+  Object? error;
+
+  @override
+  Future<bool> isDone() async {
+    final error = this.error;
+    if (error != null) throw error;
+    return done;
+  }
+
+  @override
+  Future<void> markDone() async {
+    final error = this.error;
+    if (error != null) throw error;
+    done = true;
+  }
+
+  @override
+  Future<void> clear() async => done = false;
+}
+
+/// Answers [access] to check, and [afterRequest] (default: [access]) once
+/// the user has been asked.
+class FakeLocationPermissions implements LocationPermissions {
+  FakeLocationPermissions({this.access = LocationAccess.denied, this.afterRequest});
+
+  LocationAccess access;
+  LocationAccess? afterRequest;
+  int requestCalls = 0;
+  final List<LocationAccess> openedSettingsFor = [];
+
+  @override
+  Future<LocationAccess> check() async => access;
+
+  @override
+  Future<LocationAccess> request() async {
+    requestCalls++;
+    access = afterRequest ?? access;
+    return access;
+  }
+
+  @override
+  Future<bool> openSettings(LocationAccess access) async {
+    openedSettingsFor.add(access);
+    return true;
+  }
 }

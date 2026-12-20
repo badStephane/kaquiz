@@ -21,6 +21,7 @@ const maxEmailLength = 254
 type accountStore interface {
 	FindUserByEmail(ctx context.Context, arg store.FindUserByEmailParams) (store.FindUserByEmailRow, error)
 	GetUserByID(ctx context.Context, id int64) (store.User, error)
+	UpdateUserProfile(ctx context.Context, arg store.UpdateUserProfileParams) (store.User, error)
 }
 
 // meResponse is the swagger "Me" definition: the caller's own profile and

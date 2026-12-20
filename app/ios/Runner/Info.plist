@@ -45,6 +45,9 @@
 	</dict>
 	<key>GIDServerClientID</key>
 	<string>1017575695908-se5luafgmtrvgfroco51q1i9trg0p1lt.apps.googleusercontent.com</string>
+	<!-- Shown in the system dialog. Foreground only: no background location. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>kaquiz partage votre position avec les amis que vous avez acceptés, uniquement quand l'app est ouverte.</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>

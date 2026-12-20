@@ -122,22 +122,32 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 
 const updateUserProfile = `-- name: UpdateUserProfile :one
 UPDATE users
-SET name       = COALESCE($1, name),
-    avatar_url = COALESCE($2, avatar_url),
-    updated_at = now()
-WHERE id = $3
+SET name             = COALESCE($1, name),
+    avatar_url       = COALESCE($2, avatar_url),
+    proximity_alerts = COALESCE($3, proximity_alerts),
+    share_day        = COALESCE($4, share_day),
+    updated_at       = now()
+WHERE id = $5
 RETURNING id, google_sub, email, name, avatar_url, created_at, updated_at, proximity_alerts, share_day
 `
 
 type UpdateUserProfileParams struct {
-	Name      *string
-	AvatarUrl *string
-	ID        int64
+	Name            *string
+	AvatarUrl       *string
+	ProximityAlerts *bool
+	ShareDay        *bool
+	ID              int64
 }
 
 // A NULL argument leaves that field unchanged.
 func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
-	row := q.db.QueryRow(ctx, updateUserProfile, arg.Name, arg.AvatarUrl, arg.ID)
+	row := q.db.QueryRow(ctx, updateUserProfile,
+		arg.Name,
+		arg.AvatarUrl,
+		arg.ProximityAlerts,
+		arg.ShareDay,
+		arg.ID,
+	)
 	var i User
 	err := row.Scan(
 		&i.ID,
