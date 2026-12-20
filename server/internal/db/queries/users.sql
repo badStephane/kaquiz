@@ -20,9 +20,11 @@ SELECT * FROM users WHERE lower(email) = lower(@email);
 -- name: UpdateUserProfile :one
 -- A NULL argument leaves that field unchanged.
 UPDATE users
-SET name       = COALESCE(sqlc.narg(name), name),
-    avatar_url = COALESCE(sqlc.narg(avatar_url), avatar_url),
-    updated_at = now()
+SET name             = COALESCE(sqlc.narg(name), name),
+    avatar_url       = COALESCE(sqlc.narg(avatar_url), avatar_url),
+    proximity_alerts = COALESCE(sqlc.narg(proximity_alerts), proximity_alerts),
+    share_day        = COALESCE(sqlc.narg(share_day), share_day),
+    updated_at       = now()
 WHERE id = @id
 RETURNING *;
 

@@ -40,6 +40,12 @@ func (f *fakeAccounts) GetUserByID(_ context.Context, id int64) (store.User, err
 	return f.user, f.userErr
 }
 
+// UpdateUserProfile is not used by the GET routes' tests; fakeProfiles
+// overrides it for PUT /users.
+func (f *fakeAccounts) UpdateUserProfile(context.Context, store.UpdateUserProfileParams) (store.User, error) {
+	return store.User{}, errors.New("fakeAccounts: UpdateUserProfile not expected")
+}
+
 type searchBody struct {
 	ID       int64  `json:"id"`
 	Name     string `json:"name"`

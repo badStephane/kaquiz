@@ -29,6 +29,7 @@ func NewRouter(d Deps) http.Handler {
 	users := usersHandler{accounts: d.Accounts}
 	mux.Handle("GET "+basePath+"/users", signedIn(http.HandlerFunc(users.search)))
 	mux.Handle("GET "+basePath+"/users/me", signedIn(http.HandlerFunc(users.me)))
+	mux.Handle("PUT "+basePath+"/users", signedIn(http.HandlerFunc(users.update)))
 
 	invites := invitesHandler{invites: d.Invites}
 	mux.Handle("POST "+basePath+"/invites/{user_id}", signedIn(http.HandlerFunc(invites.send)))
