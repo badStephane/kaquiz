@@ -7,6 +7,7 @@ import 'features/auth/data/auth_controller.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/google_id_token_source.dart';
 import 'features/auth/data/token_store.dart';
+import 'features/location/location_repository.dart';
 import 'features/location/location_service.dart';
 import 'features/onboarding/data/onboarding_controller.dart';
 import 'features/onboarding/data/onboarding_store.dart';
@@ -22,10 +23,14 @@ void main() {
     tokens: tokens,
   ));
   runApp(KaquizApp(
-    auth: auth,
-    onboarding: OnboardingController(SecureOnboardingStore()),
-    profile: ProfileRepository(api: api, tokens: tokens),
-    permissions: const GeolocatorLocationPermissions(),
+    services: AppServices(
+      auth: auth,
+      onboarding: OnboardingController(SecureOnboardingStore()),
+      profile: ProfileRepository(api: api, tokens: tokens),
+      permissions: const GeolocatorLocationPermissions(),
+      positions: const GeolocatorPositionSource(),
+      locations: LocationRepository(api: api, tokens: tokens),
+    ),
   ));
   auth.restore();
 }

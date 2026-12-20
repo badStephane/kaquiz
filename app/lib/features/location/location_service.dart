@@ -57,3 +57,36 @@ class GeolocatorLocationPermissions implements LocationPermissions {
         LocationPermission.denied || LocationPermission.unableToDetermine => LocationAccess.denied,
       };
 }
+
+/// A position read from the device.
+class DevicePosition {
+  const DevicePosition({required this.latitude, required this.longitude, required this.accuracy});
+
+  final double latitude;
+  final double longitude;
+
+  /// The radius of uncertainty, in metres. Coarse ("approximate") positions
+  /// have a large one.
+  final double accuracy;
+}
+
+/// Reads the device's current position, behind an interface for tests.
+abstract interface class PositionSource {
+  /// Throws when no position could be read in time.
+  Future<DevicePosition> current();
+}
+
+class GeolocatorPositionSource implements PositionSource {
+  const GeolocatorPositionSource();
+
+  /// Less than the heartbeat's 5 s, so a slow fix never overlaps the next.
+  static const _timeLimit = Duration(seconds: 4);
+
+  @override
+  Future<DevicePosition> current() async {
+    final position = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: _timeLimit),
+    );
+    return DevicePosition(latitude: position.latitude, longitude: position.longitude, accuracy: position.accuracy);
+  }
+}

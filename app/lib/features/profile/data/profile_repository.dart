@@ -24,13 +24,7 @@ class ProfileRepository {
     return _parse(body);
   }
 
-  Future<String> _token() async {
-    final token = await _tokens.read();
-    if (token == null || token.isEmpty) {
-      throw const ApiException(statusCode: 401, message: 'not signed in');
-    }
-    return token;
-  }
+  Future<String> _token() => requireAccessToken(_tokens);
 
   static Me _parse(Map<String, dynamic> body) {
     try {

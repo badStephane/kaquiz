@@ -1,5 +1,7 @@
 import 'package:kaquiz/features/auth/data/google_id_token_source.dart';
 import 'package:kaquiz/features/auth/data/token_store.dart';
+import 'package:kaquiz/core/api/api_exception.dart';
+import 'package:kaquiz/features/location/location_repository.dart';
 import 'package:kaquiz/features/location/location_service.dart';
 import 'package:kaquiz/features/onboarding/data/onboarding_store.dart';
 
@@ -95,5 +97,37 @@ class FakeLocationPermissions implements LocationPermissions {
   Future<bool> openSettings(LocationAccess access) async {
     openedSettingsFor.add(access);
     return true;
+  }
+}
+
+const dakar = DevicePosition(latitude: 14.6928, longitude: -17.4467, accuracy: 12);
+
+/// Answers [position], or throws [error].
+class FakePositionSource implements PositionSource {
+  FakePositionSource({this.position = dakar});
+
+  DevicePosition position;
+  Object? error;
+  int calls = 0;
+
+  @override
+  Future<DevicePosition> current() async {
+    calls++;
+    final error = this.error;
+    if (error != null) throw error;
+    return position;
+  }
+}
+
+/// Records what would be sent to POST /locations, or throws [error].
+class FakeLocationSender implements LocationSender {
+  final List<DevicePosition> sent = [];
+  ApiException? error;
+
+  @override
+  Future<void> send(DevicePosition position) async {
+    final error = this.error;
+    if (error != null) throw error;
+    sent.add(position);
   }
 }
