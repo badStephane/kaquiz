@@ -18,7 +18,7 @@ enum HomeTab {
 
 /// The floating bar at the bottom: four icons around a raised map button.
 class HomeNavBar extends StatelessWidget {
-  const HomeNavBar({super.key, required this.current, required this.onSelect});
+  const HomeNavBar({super.key, required this.current, required this.onSelect, this.requestCount = 0});
 
   /// The height it covers above the bottom safe area, so screens can keep
   /// their content clear of it.
@@ -32,6 +32,9 @@ class HomeNavBar extends StatelessWidget {
 
   final HomeTab current;
   final ValueChanged<HomeTab> onSelect;
+
+  /// Requests waiting for an answer: an orange dot on Demandes when any.
+  final int requestCount;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +58,12 @@ class HomeNavBar extends StatelessWidget {
               Expanded(
                 child: tab == HomeTab.map
                     ? _MapButton(isSelected: current == tab, onTap: () => onSelect(tab))
-                    : _TabButton(tab: tab, isSelected: current == tab, onTap: () => onSelect(tab)),
+                    : _TabButton(
+                        tab: tab,
+                        isSelected: current == tab,
+                        badge: tab == HomeTab.requests ? requestCount : 0,
+                        onTap: () => onSelect(tab),
+                      ),
               ),
           ],
         ),
@@ -65,19 +73,24 @@ class HomeNavBar extends StatelessWidget {
 }
 
 class _TabButton extends StatelessWidget {
-  const _TabButton({required this.tab, required this.isSelected, required this.onTap});
+  const _TabButton({required this.tab, required this.isSelected, required this.badge, required this.onTap});
+
+  static const _dotSize = 10.0;
 
   final HomeTab tab;
   final bool isSelected;
+  final int badge;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final icon = Icon(tab.icon, size: 26, color: isSelected ? colors.primary : colors.onSurfaceVariant);
     return Semantics(
       button: true,
       selected: isSelected,
       label: tab.label,
+      value: badge > 0 ? '$badge en attente' : null,
       excludeSemantics: true,
       child: InkResponse(
         onTap: onTap,
@@ -85,7 +98,23 @@ class _TabButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(tab.icon, size: 26, color: isSelected ? colors.primary : colors.onSurfaceVariant),
+            if (badge > 0)
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  icon,
+                  const Positioned(
+                    top: -2,
+                    right: -4,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: AppColors.orange, shape: BoxShape.circle),
+                      child: SizedBox.square(dimension: _dotSize),
+                    ),
+                  ),
+                ],
+              )
+            else
+              icon,
             const SizedBox(height: 4),
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),

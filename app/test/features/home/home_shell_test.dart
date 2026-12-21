@@ -3,15 +3,17 @@ import 'package:kaquiz/features/home/ui/home_shell.dart';
 import 'package:kaquiz/features/map/ui/map_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_invites_server.dart';
 import '../../support/fakes.dart';
 
-Future<int Function()> pumpShell(WidgetTester tester) async {
+Future<int Function()> pumpShell(WidgetTester tester, {FakeInvitesServer? invites}) async {
   var signOuts = 0;
   await tester.pumpWidget(MaterialApp(
     home: HomeShell(
       permissions: FakeLocationPermissions(),
       positions: FakePositionSource(),
       locations: FakeLocationSender(),
+      invites: (invites ?? FakeInvitesServer()).repository(),
       onSessionExpired: () {},
       onSignOut: () => signOuts++,
     ),
@@ -49,6 +51,29 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Carte'));
     await tester.pump();
     expect(isOnScreen(tester, find.byType(MapScreen)), isTrue);
+  });
+
+  testWidgets('marks Demandes while requests wait for an answer', (tester) async {
+    final server = FakeInvitesServer()
+      ..receiveFrom(3, 'Cheikh Ndao')
+      ..receiveFrom(5, 'Léa Bernard');
+    await pumpShell(tester, invites: server);
+    await tester.pumpAndSettle();
+
+    final tab = tester.getSemantics(find.bySemanticsLabel('Demandes'));
+    expect(tab.value, '2 en attente');
+  });
+
+  testWidgets('reloads requests when Demandes is opened', (tester) async {
+    final server = FakeInvitesServer();
+    await pumpShell(tester, invites: server);
+    await tester.pumpAndSettle();
+    server.receiveFrom(3, 'Cheikh Ndao');
+
+    await tester.tap(find.bySemanticsLabel('Demandes'));
+    await tester.pumpAndSettle();
+
+    expect(isOnScreen(tester, find.text('Cheikh Ndao')), isTrue);
   });
 
   testWidgets('signs out from the profile tab', (tester) async {

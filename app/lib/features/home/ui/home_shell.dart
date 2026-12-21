@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../invites/data/invites_controller.dart';
+import '../../invites/data/invites_repository.dart';
+import '../../invites/ui/invites_screen.dart';
+import '../../invites/ui/search_user_screen.dart';
 import '../../location/location_heartbeat.dart';
 import '../../location/location_repository.dart';
 import '../../location/location_service.dart';
@@ -18,6 +22,7 @@ class HomeShell extends StatefulWidget {
     required this.permissions,
     required this.positions,
     required this.locations,
+    required this.invites,
     required this.onSessionExpired,
     required this.onSignOut,
     this.mapTiles,
@@ -26,6 +31,7 @@ class HomeShell extends StatefulWidget {
   final LocationPermissions permissions;
   final PositionSource positions;
   final LocationSender locations;
+  final InvitesRepository invites;
   final VoidCallback onSessionExpired;
   final VoidCallback onSignOut;
   final MapTiles? mapTiles;
@@ -37,23 +43,39 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   late final LocationHeartbeat _heartbeat;
   late final AppLifecycleListener _lifecycle;
+  late final InvitesController _invites;
   HomeTab _tab = HomeTab.map;
 
   @override
   void initState() {
     super.initState();
+    _invites = InvitesController(repository: widget.invites, onSessionExpired: widget.onSessionExpired);
+    _invites.refresh();
     _heartbeat = LocationHeartbeat(
       permissions: widget.permissions,
       positions: widget.positions,
       sender: widget.locations,
       onSessionExpired: widget.onSessionExpired,
     );
-    _lifecycle = AppLifecycleListener(onResume: _heartbeat.start, onHide: _heartbeat.stop);
+    _lifecycle = AppLifecycleListener(onResume: _resume, onHide: _heartbeat.stop);
     _heartbeat.start();
+  }
+
+  /// Back on screen: share the position again and pick up requests that
+  /// arrived meanwhile.
+  void _resume() {
+    _heartbeat.start();
+    _invites.refresh();
+  }
+
+  void _select(HomeTab tab) {
+    if (tab == HomeTab.requests && _tab != tab) _invites.refresh();
+    setState(() => _tab = tab);
   }
 
   @override
   void dispose() {
+    _invites.dispose();
     _lifecycle.dispose();
     _heartbeat.dispose();
     super.dispose();
@@ -71,10 +93,10 @@ class _HomeShellState extends State<HomeShell> {
             icon: Icons.group_outlined,
             message: 'La liste de vos amis arrive bientôt.',
           ),
-          const ComingSoonTab(
-            title: 'Demandes',
-            icon: Icons.mail_outline,
-            message: 'Les demandes d\'ami arrivent bientôt.',
+          InvitesScreen(
+            controller: _invites,
+            onAddFriend: () => _select(HomeTab.add),
+            bottomInset: HomeNavBar.insetOf(context),
           ),
           MapScreen(
             heartbeat: _heartbeat,
@@ -82,10 +104,12 @@ class _HomeShellState extends State<HomeShell> {
             tiles: widget.mapTiles,
             bottomInset: HomeNavBar.insetOf(context),
           ),
-          const ComingSoonTab(
-            title: 'Ajouter un ami',
-            icon: Icons.person_add_alt,
-            message: 'La recherche par email arrive bientôt.',
+          SearchUserScreen(
+            repository: widget.invites,
+            controller: _invites,
+            onShowMap: () => _select(HomeTab.map),
+            onSessionExpired: widget.onSessionExpired,
+            bottomInset: HomeNavBar.insetOf(context),
           ),
           ComingSoonTab(
             title: 'Profil',
@@ -95,7 +119,11 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ],
       ),
-      bottomNavigationBar: HomeNavBar(current: _tab, onSelect: (tab) => setState(() => _tab = tab)),
+      bottomNavigationBar: ListenableBuilder(
+        listenable: _invites,
+        builder: (context, _) =>
+            HomeNavBar(current: _tab, onSelect: _select, requestCount: _invites.incoming.length),
+      ),
     );
   }
 }

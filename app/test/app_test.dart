@@ -9,6 +9,7 @@ import 'package:kaquiz/features/auth/data/auth_controller.dart';
 import 'package:kaquiz/features/auth/data/auth_repository.dart';
 import 'package:kaquiz/features/auth/ui/sign_in_screen.dart';
 import 'package:kaquiz/features/home/ui/home_shell.dart';
+import 'package:kaquiz/features/invites/data/invites_repository.dart';
 import 'package:kaquiz/features/location/location_service.dart';
 import 'package:kaquiz/features/onboarding/data/onboarding_controller.dart';
 import 'package:kaquiz/features/onboarding/ui/location_step.dart';
@@ -29,6 +30,7 @@ class TestApp {
     auth = AuthController(AuthRepository(google: FakeGoogleIdTokenSource(), api: api, tokens: tokens));
     onboarding = OnboardingController(onboardingStore);
     profile = ProfileRepository(api: api, tokens: tokens);
+    invites = InvitesRepository(api: api, tokens: tokens);
   }
 
   final MemoryTokenStore tokens;
@@ -37,12 +39,14 @@ class TestApp {
   late final AuthController auth;
   late final OnboardingController onboarding;
   late final ProfileRepository profile;
+  late final InvitesRepository invites;
   final positions = FakePositionSource();
   final locations = FakeLocationSender();
 
   static Future<http.Response> _server(http.Request request) async {
     final body = switch (request.url.path) {
       '/api/auth' => {'access_token': 'server-token'},
+      '/api/invites/7' => {'incoming': [], 'outgoing': []},
       _ => {'id': 7, 'name': 'Ana Diaz', 'avatar': '', 'email': 'ana@example.com'},
     };
     return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
@@ -56,6 +60,7 @@ class TestApp {
           permissions: permissions,
           positions: positions,
           locations: locations,
+          invites: invites,
         ),
       );
 

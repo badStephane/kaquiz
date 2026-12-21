@@ -1,0 +1,91 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:kaquiz/core/api/api_client.dart';
+import 'package:kaquiz/features/invites/data/invites_repository.dart';
+
+import 'fakes.dart';
+
+/// The invite routes of the API, in memory. The signed-in user is [meId].
+class FakeInvitesServer {
+  static const meId = 7;
+
+  /// Users `GET /users?email=` finds, by lower-case email.
+  final Map<String, Map<String, Object?>> users = {};
+  List<Map<String, Object?>> incoming = [];
+  List<Map<String, Object?>> outgoing = [];
+
+  /// Status answered by every call when set: 500, 401...
+  int? failWith;
+
+  /// Status of `POST /invites/{id}` (and accept, decline) when set.
+  int? postStatus;
+  bool isOffline = false;
+
+  final List<http.Request> requests = [];
+
+  int callsTo(String method, String path) =>
+      requests.where((r) => r.method == method && r.url.path == path).length;
+
+  InvitesRepository repository({String? token = 'server-token'}) => InvitesRepository(
+        api: ApiClient(baseUrl: Uri.parse('http://server:8080'), httpClient: MockClient(handle)),
+        tokens: MemoryTokenStore(token),
+      );
+
+  /// Adds someone who sent the signed-in user a request.
+  void receiveFrom(int id, String name, {DateTime? at}) => incoming = [
+        ...incoming,
+        {'id': 100 + id, 'sender': _summary(id, name), 'created_at': _date(at)},
+      ];
+
+  void sendTo(int id, String name, {DateTime? at}) => outgoing = [
+        ...outgoing,
+        {'id': 200 + id, 'recipient': _summary(id, name), 'created_at': _date(at)},
+      ];
+
+  void addUser(int id, String name, String email, {String relation = 'none'}) =>
+      users[email.toLowerCase()] = {'id': id, 'name': name, 'avatar': '', 'email': email, 'relation': relation};
+
+  Future<http.Response> handle(http.Request request) async {
+    requests.add(request);
+    if (isOffline) throw http.ClientException('offline');
+    if (failWith case final status?) return _json(status, {'error': 'failed'});
+    final path = request.url.path;
+    final segments = request.url.pathSegments; // api, invites, 3, accept
+    return switch ((request.method, path)) {
+      ('GET', '/api/users/me') => _json(200, {'id': meId, 'name': 'Ana', 'email': 'ana@example.com'}),
+      ('GET', '/api/users') => _find(request.url.queryParameters['email'] ?? ''),
+      ('GET', '/api/invites/$meId') => _json(200, {'incoming': incoming, 'outgoing': outgoing}),
+      ('POST', _) when segments.length == 3 => _send(int.parse(segments[2])),
+      ('POST', _) when segments.length == 4 => _answer(int.parse(segments[2])),
+      _ => _json(404, {'error': 'no route'}),
+    };
+  }
+
+  http.Response _find(String email) {
+    final user = users[email.toLowerCase()];
+    return user == null ? _json(404, {'error': 'no user with this email'}) : _json(200, user);
+  }
+
+  http.Response _send(int id) {
+    if (postStatus case final status?) return _json(status, {'error': 'refused'});
+    final user = users.values.firstWhere((u) => u['id'] == id, orElse: () => {'id': id, 'name': '?'});
+    sendTo(id, user['name'] as String);
+    return _json(200, {});
+  }
+
+  http.Response _answer(int senderId) {
+    if (postStatus case final status?) return _json(status, {'error': 'refused'});
+    final before = incoming.length;
+    incoming = incoming.where((i) => (i['sender'] as Map)['id'] != senderId).toList();
+    return incoming.length == before ? _json(404, {'error': 'invitation not found'}) : _json(200, {});
+  }
+
+  static Map<String, Object?> _summary(int id, String name) => {'id': id, 'name': name, 'avatar': ''};
+
+  static String _date(DateTime? at) => (at ?? DateTime.now()).toUtc().toIso8601String();
+
+  static http.Response _json(int status, Object body) =>
+      http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json; charset=utf-8'});
+}
