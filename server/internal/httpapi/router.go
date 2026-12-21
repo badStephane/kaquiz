@@ -44,5 +44,6 @@ func NewRouter(d Deps) http.Handler {
 
 	friends := friendsHandler{friends: d.Friends}
 	mux.Handle("GET "+basePath+"/friends", signedIn(http.HandlerFunc(friends.list)))
+	mux.Handle("DELETE "+basePath+"/friends/{id}", signedIn(http.HandlerFunc(friends.remove)))
 	return mux
 }

@@ -55,7 +55,7 @@ type invitesHandler struct {
 // send serves POST /invites/{user_id}. Every rule is a database constraint;
 // the self check is repeated here only to skip the round trip.
 func (h invitesHandler) send(w http.ResponseWriter, r *http.Request) {
-	caller, other, ok := callerAndPathUser(w, r)
+	caller, other, ok := callerAndPathUser(w, r, "user_id")
 	if !ok {
 		return
 	}
@@ -87,7 +87,7 @@ func (h invitesHandler) send(w http.ResponseWriter, r *http.Request) {
 // path must name the caller (swagger 1.1), anything else is a 403.
 func (h invitesHandler) list(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store") // personal data
-	caller, other, ok := callerAndPathUser(w, r)
+	caller, other, ok := callerAndPathUser(w, r, "user_id")
 	if !ok {
 		return
 	}
@@ -129,7 +129,7 @@ func (h invitesHandler) decline(w http.ResponseWriter, r *http.Request) {
 // Zero rows affected means there was no such invite.
 func (h invitesHandler) answer(w http.ResponseWriter, r *http.Request, action string,
 	run func(ctx context.Context, sender, recipient int64) (int64, error)) {
-	caller, sender, ok := callerAndPathUser(w, r)
+	caller, sender, ok := callerAndPathUser(w, r, "user_id")
 	if !ok {
 		return
 	}
@@ -145,12 +145,12 @@ func (h invitesHandler) answer(w http.ResponseWriter, r *http.Request, action st
 	writeJSON(w, http.StatusOK, emptyObject)
 }
 
-// callerAndPathUser returns the caller and the {user_id} path parameter,
-// writing the error response when either is missing or invalid.
-func callerAndPathUser(w http.ResponseWriter, r *http.Request) (caller, other int64, ok bool) {
-	other, err := strconv.ParseInt(r.PathValue("user_id"), 10, 64)
+// callerAndPathUser returns the caller and the user id in the path parameter
+// param, writing the error response when either is missing or invalid.
+func callerAndPathUser(w http.ResponseWriter, r *http.Request, param string) (caller, other int64, ok bool) {
+	other, err := strconv.ParseInt(r.PathValue(param), 10, 64)
 	if err != nil || other <= 0 {
-		writeError(w, http.StatusBadRequest, "user_id must be a positive integer")
+		writeError(w, http.StatusBadRequest, param+" must be a positive integer")
 		return 0, 0, false
 	}
 	caller, ok = callerFrom(w, r)
