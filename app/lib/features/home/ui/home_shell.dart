@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../friends/data/friends_controller.dart';
+import '../../friends/data/friends_repository.dart';
+import '../../friends/ui/friends_screen.dart';
 import '../../invites/data/invites_controller.dart';
 import '../../invites/data/invites_repository.dart';
 import '../../invites/ui/invites_screen.dart';
@@ -14,8 +17,8 @@ import 'home_nav_bar.dart';
 
 /// The signed-in app: five tabs behind a floating bar, the map first.
 ///
-/// It owns the location heartbeat: running while the app is on screen,
-/// stopped while it is in the background.
+/// It owns what runs while the app is on screen and stops in the
+/// background: the location heartbeat and the friend list's reloads.
 class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
@@ -23,6 +26,7 @@ class HomeShell extends StatefulWidget {
     required this.positions,
     required this.locations,
     required this.invites,
+    required this.friends,
     required this.onSessionExpired,
     required this.onSignOut,
     this.mapTiles,
@@ -32,6 +36,7 @@ class HomeShell extends StatefulWidget {
   final PositionSource positions;
   final LocationSender locations;
   final InvitesRepository invites;
+  final FriendsRepository friends;
   final VoidCallback onSessionExpired;
   final VoidCallback onSignOut;
   final MapTiles? mapTiles;
@@ -44,6 +49,7 @@ class _HomeShellState extends State<HomeShell> {
   late final LocationHeartbeat _heartbeat;
   late final AppLifecycleListener _lifecycle;
   late final InvitesController _invites;
+  late final FriendsController _friends;
   HomeTab _tab = HomeTab.map;
 
   @override
@@ -51,31 +57,42 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     _invites = InvitesController(repository: widget.invites, onSessionExpired: widget.onSessionExpired);
     _invites.refresh();
+    _friends = FriendsController(repository: widget.friends, onSessionExpired: widget.onSessionExpired)..start();
     _heartbeat = LocationHeartbeat(
       permissions: widget.permissions,
       positions: widget.positions,
       sender: widget.locations,
       onSessionExpired: widget.onSessionExpired,
     );
-    _lifecycle = AppLifecycleListener(onResume: _resume, onHide: _heartbeat.stop);
+    _lifecycle = AppLifecycleListener(onResume: _resume, onHide: _hide);
     _heartbeat.start();
   }
 
-  /// Back on screen: share the position again and pick up requests that
-  /// arrived meanwhile.
+  /// Back on screen: share the position again and pick up friends and
+  /// requests that changed meanwhile.
   void _resume() {
     _heartbeat.start();
+    _friends.start();
     _invites.refresh();
   }
 
+  void _hide() {
+    _heartbeat.stop();
+    _friends.stop();
+  }
+
   void _select(HomeTab tab) {
-    if (tab == HomeTab.requests && _tab != tab) _invites.refresh();
+    if (_tab != tab) {
+      if (tab == HomeTab.requests) _invites.refresh();
+      if (tab == HomeTab.friends) _friends.refresh();
+    }
     setState(() => _tab = tab);
   }
 
   @override
   void dispose() {
     _invites.dispose();
+    _friends.dispose();
     _lifecycle.dispose();
     _heartbeat.dispose();
     super.dispose();
@@ -88,10 +105,12 @@ class _HomeShellState extends State<HomeShell> {
       body: IndexedStack(
         index: _tab.index,
         children: [
-          const ComingSoonTab(
-            title: 'Amis',
-            icon: Icons.group_outlined,
-            message: 'La liste de vos amis arrive bientôt.',
+          FriendsScreen(
+            controller: _friends,
+            heartbeat: _heartbeat,
+            onAddFriend: () => _select(HomeTab.add),
+            onShowOnMap: (_) => _select(HomeTab.map),
+            bottomInset: HomeNavBar.insetOf(context),
           ),
           InvitesScreen(
             controller: _invites,

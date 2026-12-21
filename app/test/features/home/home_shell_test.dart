@@ -8,12 +8,14 @@ import '../../support/fakes.dart';
 
 Future<int Function()> pumpShell(WidgetTester tester, {FakeInvitesServer? invites}) async {
   var signOuts = 0;
+  final server = invites ?? FakeInvitesServer();
   await tester.pumpWidget(MaterialApp(
     home: HomeShell(
       permissions: FakeLocationPermissions(),
       positions: FakePositionSource(),
       locations: FakeLocationSender(),
-      invites: (invites ?? FakeInvitesServer()).repository(),
+      invites: server.repository(),
+      friends: server.friendsRepository(),
       onSessionExpired: () {},
       onSignOut: () => signOuts++,
     ),
@@ -45,7 +47,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Amis'));
     await tester.pump();
-    expect(isOnScreen(tester, find.text('La liste de vos amis arrive bientôt.')), isTrue);
+    expect(isOnScreen(tester, find.text('Pas encore d\'amis')), isTrue);
     expect(isOnScreen(tester, find.byType(MapScreen)), isFalse);
 
     await tester.tap(find.bySemanticsLabel('Carte'));

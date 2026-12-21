@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaquiz/core/api/action_outcome.dart';
 import 'package:kaquiz/features/invites/data/invites_controller.dart';
 
 import '../../support/fake_invites_server.dart';
@@ -53,7 +54,7 @@ void main() {
 
     final outcome = await controller.accept(3);
 
-    expect(outcome, InviteOutcome.done);
+    expect(outcome, ActionOutcome.done);
     expect(controller.incoming.map((i) => i.sender.name), ['Léa']);
     expect(server.callsTo('POST', '/api/invites/3/accept'), 1);
   });
@@ -68,7 +69,7 @@ void main() {
     final second = await controller.decline(3);
     await first;
 
-    expect(second, InviteOutcome.failed);
+    expect(second, ActionOutcome.failed);
     expect(server.callsTo('POST', '/api/invites/3/decline'), 1);
     expect(controller.isBusy(3), isFalse);
   });
@@ -81,7 +82,7 @@ void main() {
 
     final outcome = await controller.accept(3);
 
-    expect(outcome, InviteOutcome.gone);
+    expect(outcome, ActionOutcome.gone);
     expect(controller.incoming, isEmpty);
   });
 
@@ -91,9 +92,9 @@ void main() {
     await controller.refresh();
 
     server.postStatus = 500;
-    expect(await controller.accept(3), InviteOutcome.failed);
+    expect(await controller.accept(3), ActionOutcome.failed);
     server.isOffline = true;
-    expect(await controller.accept(3), InviteOutcome.offline);
+    expect(await controller.accept(3), ActionOutcome.offline);
     expect(controller.incoming, hasLength(1));
   });
 
@@ -107,7 +108,7 @@ void main() {
     server.failWith = 401;
     await controller.refresh();
 
-    expect(outcome, InviteOutcome.sessionExpired);
+    expect(outcome, ActionOutcome.sessionExpired);
     expect(expiries(), 2);
   });
 }

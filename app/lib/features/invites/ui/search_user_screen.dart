@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/api/action_outcome.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/validation/email.dart';
+import '../../../core/widgets/app_feedback.dart';
+import '../../../core/widgets/person_row.dart';
 import '../data/invites_controller.dart';
 import '../data/invites_repository.dart';
 import '../models/invite.dart';
 import 'invite_feedback.dart';
-import 'invites_screen.dart' show PersonRow;
 
 /// What the search shows under the field.
 sealed class _Search {
@@ -154,10 +156,10 @@ class _SearchUserScreenState extends State<SearchUserScreen> {
     await _act(() async {
       final outcome = await widget.controller.accept(user.id);
       switch (outcome) {
-        case InviteOutcome.done:
+        case ActionOutcome.done:
           _show(_Found(user.withRelation(Relation.friend)));
           _snack('Vous êtes maintenant ami avec ${_nameOf(user)}', isSuccess: true);
-        case InviteOutcome.gone:
+        case ActionOutcome.gone:
           await _find();
         case _:
           if (messageFor(outcome) case final message?) _snack(message);
@@ -177,7 +179,7 @@ class _SearchUserScreenState extends State<SearchUserScreen> {
   }
 
   void _snack(String message, {bool isSuccess = false}) {
-    if (mounted) showInviteSnack(context, message, isSuccess: isSuccess);
+    if (mounted) showAppSnack(context, message, isSuccess: isSuccess);
   }
 
   static String _nameOf(FoundUser user) => user.name.isEmpty ? user.email : user.name;

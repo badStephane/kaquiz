@@ -1,25 +1,11 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/api/action_outcome.dart';
 import '../../../core/api/api_exception.dart';
 import '../models/invite.dart';
 import 'invites_repository.dart';
 
 enum InvitesStatus { loading, ready, failed }
-
-/// How an action on a request ended, for the screen to word.
-enum InviteOutcome {
-  done,
-
-  /// The request no longer exists (404): withdrawn or already answered.
-  gone,
-
-  /// The server could not be reached.
-  offline,
-  failed,
-
-  /// A 401: the app is signing out.
-  sessionExpired,
-}
 
 /// The pending requests, shared by the Demandes and Ajouter tabs and the
 /// tab bar's badge.
@@ -64,9 +50,9 @@ class InvitesController extends ChangeNotifier {
     return refresh();
   }
 
-  Future<InviteOutcome> accept(int senderId) => _answer(senderId, _repository.accept);
+  Future<ActionOutcome> accept(int senderId) => _answer(senderId, _repository.accept);
 
-  Future<InviteOutcome> decline(int senderId) => _answer(senderId, _repository.decline);
+  Future<ActionOutcome> decline(int senderId) => _answer(senderId, _repository.decline);
 
   /// Sends a request to [userId]. Errors are left to the caller, whose
   /// wording depends on the screen.
@@ -75,12 +61,12 @@ class InvitesController extends ChangeNotifier {
     await refresh();
   }
 
-  Future<InviteOutcome> _answer(int senderId, Future<void> Function(int) call) async {
-    if (isBusy(senderId)) return InviteOutcome.failed;
+  Future<ActionOutcome> _answer(int senderId, Future<void> Function(int) call) async {
+    if (isBusy(senderId)) return ActionOutcome.failed;
     _setBusy(senderId, true);
     final outcome = await _run(() => call(senderId));
     _setBusy(senderId, false);
-    if (outcome == InviteOutcome.done || outcome == InviteOutcome.gone) {
+    if (outcome == ActionOutcome.done || outcome == ActionOutcome.gone) {
       _invites = Invites(
         incoming: List.unmodifiable(incoming.where((invite) => invite.sender.id != senderId)),
         outgoing: outgoing,
@@ -91,23 +77,15 @@ class InvitesController extends ChangeNotifier {
     return outcome;
   }
 
-  Future<InviteOutcome> _run(Future<void> Function() call) async {
-    try {
-      await call();
-      return InviteOutcome.done;
-    } on ApiException catch (e) {
-      return switch (e.statusCode) {
-        401 => _expire(),
-        404 => InviteOutcome.gone,
-        null => InviteOutcome.offline,
-        _ => InviteOutcome.failed,
-      };
-    }
+  Future<ActionOutcome> _run(Future<void> Function() call) async {
+    final outcome = await ActionOutcome.of(call);
+    if (outcome == ActionOutcome.sessionExpired) _expire();
+    return outcome;
   }
 
-  InviteOutcome _expire() {
+  ActionOutcome _expire() {
     _onSessionExpired();
-    return InviteOutcome.sessionExpired;
+    return ActionOutcome.sessionExpired;
   }
 
   void _setBusy(int senderId, bool isBusy) {
