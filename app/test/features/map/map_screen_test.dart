@@ -1,12 +1,14 @@
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaquiz/core/api/api_exception.dart';
+import 'package:kaquiz/features/friends/data/friends_controller.dart';
 import 'package:kaquiz/features/location/location_heartbeat.dart';
 import 'package:kaquiz/features/location/location_service.dart';
 import 'package:kaquiz/features/map/ui/map_screen.dart';
 import 'package:kaquiz/features/map/ui/map_tiles.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_invites_server.dart';
 import '../../support/fakes.dart';
 
 class MapHarness {
@@ -26,6 +28,8 @@ class MapHarness {
   final positions = FakePositionSource();
   final sender = FakeLocationSender();
   late final LocationHeartbeat heartbeat;
+  final friends = FriendsController(repository: FakeInvitesServer().friendsRepository(), onSessionExpired: () {});
+  final selection = ValueNotifier<int?>(null);
 
   Future<void> pump(WidgetTester tester, {MapTiles? tiles, ThemeMode themeMode = ThemeMode.light}) async {
     addTearDown(heartbeat.dispose);
@@ -33,7 +37,16 @@ class MapHarness {
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),
       themeMode: themeMode,
-      home: Scaffold(body: MapScreen(heartbeat: heartbeat, permissions: permissions, tiles: tiles)),
+      home: Scaffold(
+        body: MapScreen(
+          heartbeat: heartbeat,
+          permissions: permissions,
+          friends: friends,
+          selection: selection,
+          onAddFriend: () {},
+          tiles: tiles,
+        ),
+      ),
     ));
     heartbeat.start();
     await tester.pump();

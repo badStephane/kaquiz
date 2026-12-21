@@ -55,6 +55,20 @@ void main() {
     expect(isOnScreen(tester, find.byType(MapScreen)), isTrue);
   });
 
+  testWidgets('shows a friend picked in Amis on the map, with their sheet', (tester) async {
+    final server = FakeInvitesServer()..addFriend(2, 'Awa Diop', latitude: 14.68515, longitude: -17.4467);
+    await pumpShell(tester, invites: server);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Amis'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Awa Diop'));
+    await tester.pumpAndSettle();
+
+    expect(isOnScreen(tester, find.text('Retirer des amis')), isTrue);
+    expect(find.text('En ligne · position reçue il y a 0 s'), findsOneWidget);
+  });
+
   testWidgets('marks Demandes while requests wait for an answer', (tester) async {
     final server = FakeInvitesServer()
       ..receiveFrom(3, 'Cheikh Ndao')

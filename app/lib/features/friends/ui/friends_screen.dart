@@ -1,14 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/api/action_outcome.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/person_row.dart';
-import '../../../core/widgets/user_avatar.dart';
 import '../../location/location_heartbeat.dart';
 import '../data/friends_controller.dart';
 import '../models/friend.dart';
 import 'friend_status.dart';
+import 'remove_friend.dart';
 
 /// The Amis tab: every friend with when they were last seen and how far
 /// they are, a filter by name, and a way to remove one.
@@ -47,29 +46,13 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   void _open(Friend friend) {
     if (friend.location == null) {
-      showAppSnack(context, '${_nameOf(friend)} n\'a pas encore partagé sa position.');
+      showAppSnack(context, '${friend.displayName} n\'a pas encore partagé sa position.');
       return;
     }
     widget.onShowOnMap(friend);
   }
 
-  Future<void> _confirmRemove(Friend friend) async {
-    final isConfirmed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => _RemoveSheet(friend: friend),
-    );
-    if (isConfirmed != true || !mounted) return;
-    final outcome = await _controller.remove(friend.id);
-    if (!mounted) return;
-    final message = switch (outcome) {
-      ActionOutcome.done || ActionOutcome.gone => '${_nameOf(friend)} ne fait plus partie de vos amis',
-      ActionOutcome.offline => 'Impossible de joindre le serveur. Vérifiez votre connexion.',
-      ActionOutcome.failed => 'Le retrait a échoué. Réessayez.',
-      ActionOutcome.sessionExpired => null,
-    };
-    if (message != null) showAppSnack(context, message, isSuccess: outcome == ActionOutcome.done);
-  }
+  Future<void> _confirmRemove(Friend friend) => confirmAndRemoveFriend(context, _controller, friend);
 
   @override
   Widget build(BuildContext context) {
@@ -154,8 +137,6 @@ class _FriendsScreenState extends State<FriendsScreen> {
         children: [const SizedBox(height: 48), child],
       );
 }
-
-String _nameOf(Friend friend) => friend.name.isEmpty ? 'Cet ami' : friend.name;
 
 const _accents = {
   'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', //
@@ -245,7 +226,7 @@ class _FriendCard extends StatelessWidget {
                   )
                 : IconButton(
                     onPressed: onRemove,
-                    tooltip: 'Retirer ${_nameOf(friend)}',
+                    tooltip: 'Retirer ${friend.displayName}',
                     icon: const Icon(Icons.delete_outline),
                   ),
           ),
@@ -315,52 +296,3 @@ class _Skeletons extends StatelessWidget {
 }
 
 /// "Retirer Awa Diop ?": answers true to remove.
-class _RemoveSheet extends StatelessWidget {
-  const _RemoveSheet({required this.friend});
-
-  final Friend friend;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(child: UserAvatar(name: friend.name, avatarUrl: friend.avatar, size: 64)),
-            const SizedBox(height: 16),
-            Text('Retirer ${_nameOf(friend)} ?', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
-            const SizedBox(height: 12),
-            Text(
-              'Vous ne verrez plus sa position, et cette personne ne verra plus la vôtre. '
-              'Pour la revoir, il faudra renvoyer une demande.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: FilledButton.styleFrom(
-                backgroundColor: theme.colorScheme.error,
-                foregroundColor: theme.colorScheme.onError,
-              ),
-              child: const Text('Retirer'),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, false),
-              style: FilledButton.styleFrom(
-                backgroundColor: theme.colorScheme.surfaceContainerHigh,
-                foregroundColor: theme.colorScheme.onSurface,
-              ),
-              child: const Text('Annuler'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
