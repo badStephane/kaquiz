@@ -14,9 +14,16 @@ import (
 )
 
 type fakeFriends struct {
-	rows  []store.ListFriendsWithLocationRow
-	err   error
-	gotID *int64
+	rows      []store.ListFriendsWithLocationRow
+	deleted   int64 // rows DeleteFriendship reports
+	err       error
+	gotID     *int64
+	gotDelete *store.DeleteFriendshipParams
+}
+
+func (f *fakeFriends) DeleteFriendship(_ context.Context, arg store.DeleteFriendshipParams) (int64, error) {
+	f.gotDelete = &arg
+	return f.deleted, f.err
 }
 
 func (f *fakeFriends) ListFriendsWithLocation(_ context.Context, userID int64) ([]store.ListFriendsWithLocationRow, error) {

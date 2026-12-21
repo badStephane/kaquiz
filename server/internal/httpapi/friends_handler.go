@@ -13,6 +13,7 @@ import (
 // friendStore is the part of store.Queries the /friends routes use.
 type friendStore interface {
 	ListFriendsWithLocation(ctx context.Context, userID int64) ([]store.ListFriendsWithLocationRow, error)
+	DeleteFriendship(ctx context.Context, arg store.DeleteFriendshipParams) (int64, error)
 }
 
 // friendResponse is an item of GET /friends.
@@ -57,6 +58,25 @@ func (h friendsHandler) list(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeJSON(w, http.StatusOK, friends)
+}
+
+// remove serves DELETE /friends/{id}. The friendship is stored once per
+// pair, so it ends for both users. Zero rows means they were not friends.
+func (h friendsHandler) remove(w http.ResponseWriter, r *http.Request) {
+	caller, friend, ok := callerAndPathUser(w, r, "id")
+	if !ok {
+		return
+	}
+	rows, err := h.friends.DeleteFriendship(r.Context(), store.DeleteFriendshipParams{UserID: caller, FriendID: friend})
+	if err != nil {
+		writeInternalError(w, r, fmt.Errorf("delete friendship: %w", err))
+		return
+	}
+	if rows == 0 {
+		writeError(w, http.StatusNotFound, "friend not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, emptyObject)
 }
 
 func locationOf(row store.ListFriendsWithLocationRow) *friendLocation {
