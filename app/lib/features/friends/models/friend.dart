@@ -55,6 +55,9 @@ class Friend {
   final int id;
   final String name;
 
+  /// The name, or "Cet ami" when it is blank.
+  String get displayName => name.isEmpty ? 'Cet ami' : name;
+
   /// The avatar's URL, or empty.
   final String avatar;
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../friends/data/friends_controller.dart';
 import '../../friends/data/friends_repository.dart';
+import '../../friends/models/friend.dart';
 import '../../friends/ui/friends_screen.dart';
 import '../../invites/data/invites_controller.dart';
 import '../../invites/data/invites_repository.dart';
@@ -50,6 +51,9 @@ class _HomeShellState extends State<HomeShell> {
   late final AppLifecycleListener _lifecycle;
   late final InvitesController _invites;
   late final FriendsController _friends;
+
+  /// The friend shown on the map, chosen there or from the Amis tab.
+  final _mapSelection = ValueNotifier<int?>(null);
   HomeTab _tab = HomeTab.map;
 
   @override
@@ -89,10 +93,16 @@ class _HomeShellState extends State<HomeShell> {
     setState(() => _tab = tab);
   }
 
+  void _showOnMap(Friend friend) {
+    _select(HomeTab.map);
+    _mapSelection.value = friend.id;
+  }
+
   @override
   void dispose() {
     _invites.dispose();
     _friends.dispose();
+    _mapSelection.dispose();
     _lifecycle.dispose();
     _heartbeat.dispose();
     super.dispose();
@@ -109,7 +119,7 @@ class _HomeShellState extends State<HomeShell> {
             controller: _friends,
             heartbeat: _heartbeat,
             onAddFriend: () => _select(HomeTab.add),
-            onShowOnMap: (_) => _select(HomeTab.map),
+            onShowOnMap: _showOnMap,
             bottomInset: HomeNavBar.insetOf(context),
           ),
           InvitesScreen(
@@ -120,6 +130,9 @@ class _HomeShellState extends State<HomeShell> {
           MapScreen(
             heartbeat: _heartbeat,
             permissions: widget.permissions,
+            friends: _friends,
+            selection: _mapSelection,
+            onAddFriend: () => _select(HomeTab.add),
             tiles: widget.mapTiles,
             bottomInset: HomeNavBar.insetOf(context),
           ),

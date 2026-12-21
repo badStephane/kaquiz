@@ -1,26 +1,43 @@
+import 'dart:async';
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../friends/data/friends_controller.dart';
+import '../../friends/models/friend.dart';
 import '../../location/location_heartbeat.dart';
 import '../../location/location_service.dart';
+import 'friend_pin.dart';
+import 'friend_sheet.dart';
 import 'location_status_card.dart';
+import 'map_friends_panel.dart';
 import 'map_tiles.dart';
 
-/// The map tab: the user's own position on the map, and whether it
-/// reaches friends. Friends' positions come with `GET /friends`.
+/// The map tab: the user's own position, whether it reaches friends, and
+/// each friend's last known position from `GET /friends`.
 class MapScreen extends StatefulWidget {
   const MapScreen({
     super.key,
     required this.heartbeat,
     required this.permissions,
+    required this.friends,
+    required this.selection,
+    required this.onAddFriend,
     this.tiles,
     this.bottomInset = 0,
   });
 
   final LocationHeartbeat heartbeat;
   final LocationPermissions permissions;
+  final FriendsController friends;
+
+  /// The friend shown in the sheet, or null. Setting it from outside (the
+  /// Amis tab) centres the map on that friend and opens the sheet.
+  final ValueNotifier<int?> selection;
+
+  final VoidCallback onAddFriend;
 
   /// Null in tests, which have no network: no tiles are drawn.
   final MapTiles? tiles;
@@ -41,21 +58,115 @@ class _MapScreenState extends State<MapScreen> {
   static const _darkBackground = Color(0xFF1A1B1F);
   static const _lightBackground = Color(0xFFF2EFE9); // close to the tiles' land colour
 
+  /// Room kept around a friend and the user when both are framed: the
+  /// status card at the top, the friend's sheet at the bottom.
+  static const _framePadding = EdgeInsets.fromLTRB(70, 150, 70, 380);
+
+  /// How far up the friend is drawn when framed alone, above the sheet.
+  static const _sheetOffset = Offset(0, -150);
+
   final _map = MapController();
+  late final ValueNotifier<DateTime> _clock;
+  late final Timer _ticker;
   bool _hasCentred = false;
+  bool _isMapReady = false;
+  bool _isSheetOpen = false;
+
+  /// A friend to frame once the map can move.
+  Friend? _pendingFocus;
 
   @override
   void initState() {
     super.initState();
+    _clock = ValueNotifier(widget.heartbeat.now());
+    // Keeps "Awa · 5 s" counting between two reloads.
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _clock.value = widget.heartbeat.now());
     widget.heartbeat.addListener(_centreOnFirstFix);
+    widget.selection.addListener(_showSelected);
   }
 
   @override
   void dispose() {
+    _ticker.cancel();
     widget.heartbeat.removeListener(_centreOnFirstFix);
+    widget.selection.removeListener(_showSelected);
+    _clock.dispose();
     _map.dispose();
     super.dispose();
   }
+
+  void _onMapReady() {
+    _isMapReady = true;
+    if (_pendingFocus case final friend?) {
+      _pendingFocus = null;
+      _frame(friend);
+    }
+  }
+
+  Friend? _friendWithId(int id) {
+    for (final friend in widget.friends.friends) {
+      if (friend.id == id) return friend;
+    }
+    return null;
+  }
+
+  /// Frames the selected friend and opens their sheet.
+  void _showSelected() {
+    final id = widget.selection.value;
+    if (id == null || _isSheetOpen) return;
+    final friend = _friendWithId(id);
+    if (friend?.location == null) {
+      widget.selection.value = null;
+      return;
+    }
+    _frame(friend!);
+    _openSheet(id);
+  }
+
+  /// Shows [friend] above the sheet, with the user too when their position
+  /// is known.
+  void _frame(Friend friend) {
+    if (!_isMapReady) {
+      _pendingFocus = friend;
+      return;
+    }
+    final location = friend.location!;
+    final point = LatLng(location.latitude, location.longitude);
+    final me = widget.heartbeat.position;
+    if (me == null) {
+      _map.move(point, _streetZoom, offset: _sheetOffset);
+      return;
+    }
+    _map.fitCamera(CameraFit.coordinates(
+      coordinates: [point, LatLng(me.latitude, me.longitude)],
+      padding: _framePadding,
+      maxZoom: _streetZoom,
+    ));
+  }
+
+  Future<void> _openSheet(int id) async {
+    _isSheetOpen = true;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        // The map stays visible: the line to the friend is drawn on it.
+        barrierColor: Colors.transparent,
+        builder: (context) => FriendSheet(
+          friendId: id,
+          controller: widget.friends,
+          heartbeat: widget.heartbeat,
+          clock: _clock,
+        ),
+      );
+    } finally {
+      _isSheetOpen = false;
+      if (mounted && widget.selection.value == id) widget.selection.value = null;
+    }
+  }
+
+  void _select(Friend friend) => widget.selection.value = friend.id;
 
   void _centreOnFirstFix() {
     if (_hasCentred || widget.heartbeat.position == null) return;
@@ -93,6 +204,7 @@ class _MapScreenState extends State<MapScreen> {
             maxZoom: 19,
             // Close to the tiles' own background, so loading tiles do not flash.
             backgroundColor: isDark ? _darkBackground : _lightBackground,
+            onMapReady: _onMapReady,
           ),
           children: [
             if (widget.tiles case final tiles?) ...[
@@ -100,6 +212,10 @@ class _MapScreenState extends State<MapScreen> {
               if (tiles.labelsUrlTemplate(isDark: isDark) case final labels?)
                 _tileLayer(context, tiles, labels, isDark: isDark, tileBuilder: _brightenLabels),
             ],
+            ListenableBuilder(
+              listenable: Listenable.merge([widget.heartbeat, widget.friends, widget.selection]),
+              builder: (context, _) => PolylineLayer(polylines: [?_lineToSelected()]),
+            ),
             ListenableBuilder(
               listenable: widget.heartbeat,
               builder: (context, _) {
@@ -115,15 +231,20 @@ class _MapScreenState extends State<MapScreen> {
                 ]);
               },
             ),
-            if (widget.tiles case final tiles?)
-              Padding(
-                padding: EdgeInsets.only(bottom: widget.bottomInset),
-                // Required by the tile providers' terms.
-                child: SimpleAttributionLayer.singleLink(
-                  text: tiles.attribution,
-                  alignment: Alignment.bottomLeft,
-                ),
-              ),
+            ListenableBuilder(
+              listenable: Listenable.merge([widget.friends, _clock]),
+              builder: (context, _) => MarkerLayer(markers: [
+                for (final friend in widget.friends.friends)
+                  if (friend.location case final location?)
+                    Marker(
+                      key: ValueKey(friend.id),
+                      point: LatLng(location.latitude, location.longitude),
+                      width: FriendPin.width,
+                      height: FriendPin.height,
+                      child: FriendPin(friend: friend, now: _clock.value, onTap: () => _select(friend)),
+                    ),
+              ]),
+            ),
           ],
         ),
         SafeArea(
@@ -133,22 +254,71 @@ class _MapScreenState extends State<MapScreen> {
           ),
         ),
         Positioned(
+          left: 16,
           right: 16,
-          bottom: widget.bottomInset + 16,
-          child: ListenableBuilder(
-            listenable: widget.heartbeat,
-            builder: (context, _) => widget.heartbeat.position == null
-                ? const SizedBox.shrink()
-                : FloatingActionButton.small(
-                    heroTag: null,
-                    tooltip: 'Centrer sur ma position',
-                    onPressed: _recentre,
-                    child: const Icon(Icons.my_location),
+          bottom: widget.bottomInset + 12,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      // Required by the tile providers' terms.
+                      child: widget.tiles == null ? null : _Attribution(widget.tiles!.attribution),
+                    ),
                   ),
+                  ListenableBuilder(
+                    listenable: widget.heartbeat,
+                    builder: (context, _) => widget.heartbeat.position == null
+                        ? const SizedBox.shrink()
+                        : FloatingActionButton.small(
+                            heroTag: null,
+                            tooltip: 'Centrer sur ma position',
+                            onPressed: _recentre,
+                            child: const Icon(Icons.my_location),
+                          ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ListenableBuilder(
+                listenable: Listenable.merge([widget.friends, _clock]),
+                builder: (context, _) => _friendsPanel(),
+              ),
+            ],
           ),
         ),
       ],
     );
+  }
+
+  /// The dotted line from the user to the friend in the sheet.
+  Polyline? _lineToSelected() {
+    final id = widget.selection.value;
+    final me = widget.heartbeat.position;
+    final location = id == null ? null : _friendWithId(id)?.location;
+    if (me == null || location == null) return null;
+    return Polyline(
+      points: [LatLng(me.latitude, me.longitude), LatLng(location.latitude, location.longitude)],
+      color: AppColors.blue,
+      strokeWidth: 4,
+      pattern: const StrokePattern.dotted(),
+    );
+  }
+
+  /// The friends strip, or an invitation to add one. Nothing while the
+  /// first load is on its way or failed: the map still works without it.
+  Widget _friendsPanel() {
+    final friends = widget.friends.friends;
+    if (friends.isNotEmpty) {
+      return FriendsStrip(friends: friends, now: _clock.value, onSelect: _select, onAddFriend: widget.onAddFriend);
+    }
+    if (widget.friends.status == FriendsStatus.ready) return NoFriendsCard(onAddFriend: widget.onAddFriend);
+    return const SizedBox.shrink();
   }
 
   /// OpenStreetMap's policy asks for an identifying user agent. Without a
@@ -210,6 +380,26 @@ class _OwnPositionDot extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The tiles' credit, small, on a translucent background.
+class _Attribution extends StatelessWidget {
+  const _Attribution(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(text, style: theme.textTheme.labelSmall),
     );
   }
 }
