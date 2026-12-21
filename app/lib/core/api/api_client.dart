@@ -45,7 +45,35 @@ class ApiClient {
   }) =>
       _sendJson('PUT', path, body: body, accessToken: accessToken);
 
+  /// GETs `/api<path>` and returns the decoded array.
+  Future<List<Object?>> getJsonList(String path, {String? accessToken}) async {
+    final (status, decoded) = await _sendDecoded('GET', path, accessToken: accessToken);
+    if (decoded is! List<Object?>) {
+      throw ApiException(statusCode: status, message: 'unexpected response body');
+    }
+    return decoded;
+  }
+
+  /// DELETEs `/api<path>` and returns the decoded object.
+  Future<Map<String, dynamic>> deleteJson(String path, {String? accessToken}) =>
+      _sendJson('DELETE', path, accessToken: accessToken);
+
   Future<Map<String, dynamic>> _sendJson(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    String? accessToken,
+  }) async {
+    final (status, decoded) = await _sendDecoded(method, path, body: body, accessToken: accessToken);
+    if (decoded is! Map<String, dynamic>) {
+      throw ApiException(statusCode: status, message: 'unexpected response body');
+    }
+    return decoded;
+  }
+
+  /// Sends the request and returns the status with the decoded body of a
+  /// success; any other status becomes an [ApiException].
+  Future<(int, Object?)> _sendDecoded(
     String method,
     String path, {
     Map<String, Object?>? body,
@@ -55,7 +83,7 @@ class ApiClient {
       ..headers.addAll(_headers(accessToken));
     if (body != null) request.body = jsonEncode(body);
     final response = await _send(() async => http.Response.fromStream(await _http.send(request)));
-    return _decodeObject(response);
+    return (response.statusCode, _decodeSuccess(response));
   }
 
   Map<String, String> _headers(String? accessToken) => {
@@ -75,7 +103,7 @@ class ApiClient {
     }
   }
 
-  static Map<String, dynamic> _decodeObject(http.Response response) {
+  static Object? _decodeSuccess(http.Response response) {
     final status = response.statusCode;
     final decoded = _tryDecode(response.body);
     if (status < 200 || status >= 300) {
@@ -84,9 +112,6 @@ class ApiClient {
         statusCode: status,
         message: error is String && error.isNotEmpty ? error : 'HTTP $status',
       );
-    }
-    if (decoded is! Map<String, dynamic>) {
-      throw ApiException(statusCode: status, message: 'unexpected response body');
     }
     return decoded;
   }

@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/api/action_outcome.dart';
 import '../../../core/format/invite_time.dart';
-import '../../../core/widgets/user_avatar.dart';
+import '../../../core/widgets/app_feedback.dart';
+import '../../../core/widgets/person_row.dart';
 import '../data/invites_controller.dart';
 import '../models/invite.dart';
 import 'invite_feedback.dart';
@@ -33,11 +35,11 @@ class _InvitesScreenState extends State<InvitesScreen> {
     final outcome = accept ? await _controller.accept(invite.sender.id) : await _controller.decline(invite.sender.id);
     if (!mounted) return;
     final message = switch (outcome) {
-      InviteOutcome.done when accept => 'Vous êtes maintenant ami avec $name',
-      InviteOutcome.done => 'Demande de $name refusée',
+      ActionOutcome.done when accept => 'Vous êtes maintenant ami avec $name',
+      ActionOutcome.done => 'Demande de $name refusée',
       _ => messageFor(outcome),
     };
-    if (message != null) showInviteSnack(context, message, isSuccess: outcome == InviteOutcome.done);
+    if (message != null) showAppSnack(context, message, isSuccess: outcome == ActionOutcome.done);
   }
 
   @override
@@ -75,7 +77,7 @@ class _InvitesScreenState extends State<InvitesScreen> {
     final padding = EdgeInsets.fromLTRB(20, 0, 20, widget.bottomInset + 16);
     return switch (_controller.status) {
       InvitesStatus.loading => const Center(child: CircularProgressIndicator(semanticsLabel: 'Chargement des demandes')),
-      InvitesStatus.failed => InviteMessage(
+      InvitesStatus.failed => StateMessage(
           title: 'Impossible de charger vos demandes',
           detail: 'Le serveur ne répond pas. Réessayez dans un instant.',
           action: FilledButton(onPressed: _controller.retry, child: const Text('Réessayer')),
@@ -91,7 +93,7 @@ class _InvitesScreenState extends State<InvitesScreen> {
   Widget _receivedList(EdgeInsets padding) {
     final invites = _controller.incoming;
     if (invites.isEmpty) {
-      return _scrollable(padding, const InviteMessage(
+      return _scrollable(padding, const StateMessage(
         title: 'Aucune demande reçue',
         detail: 'Quand quelqu\'un vous ajoute avec votre email, sa demande apparaît ici.',
       ));
@@ -115,7 +117,7 @@ class _InvitesScreenState extends State<InvitesScreen> {
   Widget _sentList(EdgeInsets padding) {
     final invites = _controller.outgoing;
     if (invites.isEmpty) {
-      return _scrollable(padding, InviteMessage(
+      return _scrollable(padding, StateMessage(
         title: 'Aucune demande envoyée',
         detail: 'Cherchez un ami par son adresse email pour lui envoyer une demande.',
         action: FilledButton(onPressed: widget.onAddFriend, child: const Text('Ajouter un ami')),
@@ -281,41 +283,6 @@ class _SentCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// An avatar, a name and a line below it.
-class PersonRow extends StatelessWidget {
-  const PersonRow({super.key, required this.name, required this.avatarUrl, required this.detail, this.trailing});
-
-  final String name;
-  final String avatarUrl;
-  final String detail;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        UserAvatar(name: name, avatarUrl: avatarUrl),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name.isEmpty ? 'Sans nom' : name, style: theme.textTheme.titleMedium, overflow: TextOverflow.ellipsis),
-              Text(
-                detail,
-                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-        ?trailing,
-      ],
     );
   }
 }

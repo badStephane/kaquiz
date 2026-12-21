@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kaquiz/core/api/api_client.dart';
+import 'package:kaquiz/features/friends/data/friends_repository.dart';
 import 'package:kaquiz/features/invites/data/invites_repository.dart';
 
 import 'fakes.dart';
 
-/// The invite routes of the API, in memory. The signed-in user is [meId].
+/// The invite and friend routes of the API, in memory. The signed-in user
+/// is [meId].
 class FakeInvitesServer {
   static const meId = 7;
 
@@ -15,6 +17,7 @@ class FakeInvitesServer {
   final Map<String, Map<String, Object?>> users = {};
   List<Map<String, Object?>> incoming = [];
   List<Map<String, Object?>> outgoing = [];
+  List<Map<String, Object?>> friends = [];
 
   /// Status answered by every call when set: 500, 401...
   int? failWith;
@@ -28,10 +31,26 @@ class FakeInvitesServer {
   int callsTo(String method, String path) =>
       requests.where((r) => r.method == method && r.url.path == path).length;
 
-  InvitesRepository repository({String? token = 'server-token'}) => InvitesRepository(
-        api: ApiClient(baseUrl: Uri.parse('http://server:8080'), httpClient: MockClient(handle)),
-        tokens: MemoryTokenStore(token),
-      );
+  InvitesRepository repository({String? token = 'server-token'}) =>
+      InvitesRepository(api: _api, tokens: MemoryTokenStore(token));
+
+  FriendsRepository friendsRepository({String? token = 'server-token'}) =>
+      FriendsRepository(api: _api, tokens: MemoryTokenStore(token));
+
+  ApiClient get _api => ApiClient(baseUrl: Uri.parse('http://server:8080'), httpClient: MockClient(handle));
+
+  /// Adds a friend, at [latitude], [longitude] since [at] when given.
+  void addFriend(int id, String name, {double? latitude, double? longitude, DateTime? at}) => friends = [
+        ...friends,
+        {
+          'id': id,
+          'name': name,
+          'avatar': '',
+          'location': latitude == null
+              ? null
+              : {'latitude': '$latitude', 'longitude': '$longitude', 'timestamp': _date(at)},
+        },
+      ];
 
   /// Adds someone who sent the signed-in user a request.
   void receiveFrom(int id, String name, {DateTime? at}) => incoming = [
@@ -56,6 +75,8 @@ class FakeInvitesServer {
     return switch ((request.method, path)) {
       ('GET', '/api/users/me') => _json(200, {'id': meId, 'name': 'Ana', 'email': 'ana@example.com'}),
       ('GET', '/api/users') => _find(request.url.queryParameters['email'] ?? ''),
+      ('GET', '/api/friends') => _json(200, friends),
+      ('DELETE', _) when segments.length == 3 && segments[1] == 'friends' => _unfriend(int.parse(segments[2])),
       ('GET', '/api/invites/$meId') => _json(200, {'incoming': incoming, 'outgoing': outgoing}),
       ('POST', _) when segments.length == 3 => _send(int.parse(segments[2])),
       ('POST', _) when segments.length == 4 => _answer(int.parse(segments[2])),
@@ -80,6 +101,13 @@ class FakeInvitesServer {
     final before = incoming.length;
     incoming = incoming.where((i) => (i['sender'] as Map)['id'] != senderId).toList();
     return incoming.length == before ? _json(404, {'error': 'invitation not found'}) : _json(200, {});
+  }
+
+  http.Response _unfriend(int id) {
+    if (postStatus case final status?) return _json(status, {'error': 'refused'});
+    final before = friends.length;
+    friends = friends.where((f) => f['id'] != id).toList();
+    return friends.length == before ? _json(404, {'error': 'friend not found'}) : _json(200, {});
   }
 
   static Map<String, Object?> _summary(int id, String name) => {'id': id, 'name': name, 'avatar': ''};
