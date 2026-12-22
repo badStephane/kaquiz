@@ -1,5 +1,7 @@
 # kaquiz
 
+[![CI](https://github.com/badStephane/kaquiz/actions/workflows/ci.yml/badge.svg)](https://github.com/badStephane/kaquiz/actions/workflows/ci.yml)
+
 A friend tracker: sign in with Google, find friends by email, exchange friend
 requests, and see where your friends last were on a map. The app sends its
 position every 5 seconds while it is open.
@@ -101,6 +103,11 @@ cd app
 flutter analyze
 flutter test
 ```
+
+GitHub Actions runs the same checks on every pull request and on `main`
+([.github/workflows/ci.yml](.github/workflows/ci.yml)): gofmt, the generated
+code, vet and the server tests with the race detector against PostgreSQL 16,
+then `flutter analyze` and `flutter test`.
 
 The database tests create a throwaway database (`kaquiz_test_<pid>`) on the
 server named by `TEST_DATABASE_URL` and drop it afterwards. Without that
