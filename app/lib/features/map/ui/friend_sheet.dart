@@ -15,7 +15,8 @@ import '../../pings/data/pings_controller.dart';
 import '../../pings/ui/wave.dart';
 
 /// The sheet that opens on a friend from the map: whether they are online,
-/// how far they are, when their position was sent, and a way to remove them.
+/// how far they are, when their position was sent, a way to wave at them,
+/// to see their day and to remove them.
 ///
 /// It follows the friend list as it reloads, and closes itself when the
 /// friend is no longer in it.
@@ -27,6 +28,7 @@ class FriendSheet extends StatefulWidget {
     required this.heartbeat,
     required this.clock,
     this.pings,
+    this.onShowDay,
   });
 
   final int friendId;
@@ -40,6 +42,9 @@ class FriendSheet extends StatefulWidget {
 
   /// Offers "Faire signe" when given.
   final PingsController? pings;
+
+  /// Offers "Voir sa journée" when given.
+  final ValueChanged<Friend>? onShowDay;
 
   @override
   State<FriendSheet> createState() => _FriendSheetState();
@@ -79,6 +84,7 @@ class _FriendSheetState extends State<FriendSheet> {
           meters: distanceTo(friend, widget.heartbeat.position),
           isRemoving: widget.controller.isRemoving(friend.id),
           pings: widget.pings,
+          onShowDay: widget.onShowDay == null ? null : () => widget.onShowDay!(friend),
           onRemove: () => confirmAndRemoveFriend(context, widget.controller, friend),
         );
       },
@@ -94,6 +100,7 @@ class _Content extends StatelessWidget {
     required this.isRemoving,
     required this.onRemove,
     required this.pings,
+    required this.onShowDay,
   });
 
   final Friend friend;
@@ -102,6 +109,7 @@ class _Content extends StatelessWidget {
   final bool isRemoving;
   final VoidCallback onRemove;
   final PingsController? pings;
+  final VoidCallback? onShowDay;
 
   @override
   Widget build(BuildContext context) {
@@ -150,6 +158,14 @@ class _Content extends StatelessWidget {
             if (pings case final pings?) ...[
               const SizedBox(height: 12),
               WaveButton(controller: pings, friendId: friend.id, name: firstNameOf(friend)),
+            ],
+            if (onShowDay case final onShowDay?) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: onShowDay,
+                icon: const Icon(Icons.route_outlined),
+                label: const Text('Voir sa journée'),
+              ),
             ],
             const SizedBox(height: 8),
             TextButton(

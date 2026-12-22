@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/api/action_outcome.dart';
 import '../../../core/api/api_exception.dart';
+import '../../history/models/day_history.dart';
 import '../models/friend.dart';
 import 'friends_repository.dart';
 
@@ -90,6 +91,17 @@ class FriendsController extends ChangeNotifier {
       case _:
     }
     return outcome;
+  }
+
+  /// [friendId]'s day, for the history screen. A 401 ends the session; every
+  /// [ApiException] is rethrown for the screen to word.
+  Future<DayHistory> fetchDay(int friendId) async {
+    try {
+      return await _repository.fetchDay(friendId);
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) _expire();
+      rethrow;
+    }
   }
 
   void _expire() {

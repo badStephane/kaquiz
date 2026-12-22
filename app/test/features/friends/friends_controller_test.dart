@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaquiz/core/api/action_outcome.dart';
+import 'package:kaquiz/core/api/api_exception.dart';
 import 'package:kaquiz/features/friends/data/friends_controller.dart';
 
 import '../../support/fake_invites_server.dart';
@@ -108,6 +109,30 @@ void main() {
 
     expect(expiries(), 1);
     expect(server.callsTo('GET', '/api/friends'), 1);
+    controller.dispose();
+  });
+
+  test("loads a friend's day", () async {
+    final server = FakeInvitesServer()
+      ..addFriend(2, 'Awa')
+      ..addStop(2, latitude: 14.69, longitude: -17.44, arrived: DateTime.utc(2026, 12, 22, 8));
+    final (:controller, :expiries) = controllerFor(server);
+
+    final day = await controller.fetchDay(2);
+
+    expect(day.isShared, isTrue);
+    expect(day.stops.single.isCurrent, isTrue);
+    expect(expiries(), 0);
+    controller.dispose();
+  });
+
+  test("a 401 on a friend's day signs out, and is still thrown", () async {
+    final server = FakeInvitesServer()..failWith = 401;
+    final (:controller, :expiries) = controllerFor(server);
+
+    await expectLater(controller.fetchDay(2), throwsA(isA<ApiException>()));
+
+    expect(expiries(), 1);
     controller.dispose();
   });
 }

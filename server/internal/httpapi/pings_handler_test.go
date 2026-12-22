@@ -238,7 +238,7 @@ func befriend(t *testing.T, q *store.Queries, names ...string) ([]store.User, []
 			t.Fatalf("accept: %d, %v", n, err)
 		}
 	}
-	return users, userTokens, NewRouter(Deps{Tokens: tokens, Pings: q})
+	return users, userTokens, NewRouter(Deps{Tokens: tokens, Pings: q, History: q, Locations: q})
 }
 
 func TestPingsAgainstTheDatabase(t *testing.T) {

@@ -19,6 +19,7 @@ type Deps struct {
 	Locations locationStore
 	Friends   friendStore
 	Pings     pingStore
+	History   historyStore
 	Tokens    *auth.TokenIssuer
 
 	// Now is the clock; nil means time.Now. Tests fix it.
@@ -55,6 +56,9 @@ func NewRouter(d Deps) http.Handler {
 	if now == nil {
 		now = time.Now
 	}
+	history := historyHandler{history: d.History, now: now}
+	mux.Handle("GET "+basePath+"/friends/{id}/history", signedIn(http.HandlerFunc(history.day)))
+
 	pings := pingsHandler{pings: d.Pings, now: now}
 	mux.Handle("POST "+basePath+"/pings/{friend_id}", signedIn(http.HandlerFunc(pings.send)))
 	mux.Handle("GET "+basePath+"/pings", signedIn(http.HandlerFunc(pings.list)))

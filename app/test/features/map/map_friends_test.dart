@@ -32,6 +32,7 @@ class Harness {
   late final FriendsController friends;
   final selection = ValueNotifier<int?>(null);
   int addTaps = 0;
+  final places = FakePlaceNamer({'14.68515,-17.4467': 'Rue 10, Médina'});
 
   Future<void> pump(WidgetTester tester) async {
     addTearDown(heartbeat.dispose);
@@ -48,6 +49,7 @@ class Harness {
           friends: friends,
           selection: selection,
           onAddFriend: () => addTaps++,
+          places: places,
         ),
       ),
     ));
@@ -110,6 +112,32 @@ void main() {
     expect(find.text('850 m'), findsOneWidget);
     expect(find.text('11:59:55'), findsOneWidget);
     expect(polylines(tester), hasLength(1));
+  });
+
+  testWidgets('opens a friend\'s day from their sheet', (tester) async {
+    final now = DateTime.now();
+    final h = withFriends();
+    h.server
+      ..addStop(2, latitude: 14.68515, longitude: -17.4467, arrived: now.subtract(const Duration(minutes: 40)))
+      ..addStop(2,
+          latitude: 14.70,
+          longitude: -17.45,
+          arrived: now.subtract(const Duration(hours: 3)),
+          left: now.subtract(const Duration(hours: 1)));
+    await h.pump(tester);
+    await tester.tap(find.text('Awa · 5 s'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Voir sa journée'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('La journée d\'Awa'), findsOneWidget);
+    expect(find.text('Rue 10, Médina'), findsOneWidget);
+    expect(find.text('Maintenant'), findsOneWidget);
+    expect(find.textContaining('· 40 min'), findsOneWidget);
+    expect(find.text('Lieu sans nom'), findsOneWidget);
+    expect(find.textContaining('· 2 h'), findsOneWidget);
+    expect(h.server.callsTo('GET', '/api/friends/2/history'), 1);
   });
 
   testWidgets('opens a friend\'s sheet from the strip', (tester) async {
