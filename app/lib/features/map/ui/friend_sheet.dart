@@ -11,6 +11,8 @@ import '../../friends/models/friend.dart';
 import '../../friends/ui/friend_status.dart';
 import '../../friends/ui/remove_friend.dart';
 import '../../location/location_heartbeat.dart';
+import '../../pings/data/pings_controller.dart';
+import '../../pings/ui/wave.dart';
 
 /// The sheet that opens on a friend from the map: whether they are online,
 /// how far they are, when their position was sent, and a way to remove them.
@@ -24,6 +26,7 @@ class FriendSheet extends StatefulWidget {
     required this.controller,
     required this.heartbeat,
     required this.clock,
+    this.pings,
   });
 
   final int friendId;
@@ -34,6 +37,9 @@ class FriendSheet extends StatefulWidget {
 
   /// Ticks every second, so "il y a 5 s" keeps counting.
   final ValueListenable<DateTime> clock;
+
+  /// Offers "Faire signe" when given.
+  final PingsController? pings;
 
   @override
   State<FriendSheet> createState() => _FriendSheetState();
@@ -72,6 +78,7 @@ class _FriendSheetState extends State<FriendSheet> {
           now: widget.clock.value,
           meters: distanceTo(friend, widget.heartbeat.position),
           isRemoving: widget.controller.isRemoving(friend.id),
+          pings: widget.pings,
           onRemove: () => confirmAndRemoveFriend(context, widget.controller, friend),
         );
       },
@@ -86,6 +93,7 @@ class _Content extends StatelessWidget {
     required this.meters,
     required this.isRemoving,
     required this.onRemove,
+    required this.pings,
   });
 
   final Friend friend;
@@ -93,6 +101,7 @@ class _Content extends StatelessWidget {
   final double? meters;
   final bool isRemoving;
   final VoidCallback onRemove;
+  final PingsController? pings;
 
   @override
   Widget build(BuildContext context) {
@@ -138,6 +147,10 @@ class _Content extends StatelessWidget {
                 ),
               ],
             ),
+            if (pings case final pings?) ...[
+              const SizedBox(height: 12),
+              WaveButton(controller: pings, friendId: friend.id, name: firstNameOf(friend)),
+            ],
             const SizedBox(height: 8),
             TextButton(
               onPressed: isRemoving ? null : onRemove,

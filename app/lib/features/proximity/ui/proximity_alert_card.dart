@@ -7,14 +7,23 @@ import '../../../core/widgets/user_avatar.dart';
 import '../../friends/models/friend.dart';
 import '../../friends/ui/friend_status.dart';
 import '../../map/ui/friend_pin.dart';
+import '../../pings/data/pings_controller.dart';
+import '../../pings/ui/wave.dart';
 import '../proximity_watcher.dart';
 
 /// Shows the current proximity alert, if any, and buzzes when a new one
 /// appears.
 class ProximityAlertOverlay extends StatefulWidget {
-  const ProximityAlertOverlay({super.key, required this.watcher, required this.now, required this.onShow});
+  const ProximityAlertOverlay({
+    super.key,
+    required this.watcher,
+    required this.pings,
+    required this.now,
+    required this.onShow,
+  });
 
   final ProximityWatcher watcher;
+  final PingsController pings;
   final DateTime Function() now;
 
   /// Shows the friend on the map.
@@ -72,6 +81,12 @@ class _ProximityAlertOverlayState extends State<ProximityAlertOverlay> {
                     widget.onShow(alert.friend);
                   },
                   onIgnore: widget.watcher.dismiss,
+                  wave: WaveButton(
+                    controller: widget.pings,
+                    friendId: alert.friend.id,
+                    name: firstNameOf(alert.friend),
+                    onWaved: widget.watcher.dismiss,
+                  ),
                 ),
         );
       },
@@ -87,12 +102,16 @@ class ProximityAlertCard extends StatelessWidget {
     required this.now,
     required this.onShow,
     required this.onIgnore,
+    required this.wave,
   });
 
   final ProximityAlert alert;
   final DateTime now;
   final VoidCallback onShow;
   final VoidCallback onIgnore;
+
+  /// "Faire signe".
+  final Widget wave;
 
   @override
   Widget build(BuildContext context) {
@@ -117,43 +136,43 @@ class ProximityAlertCard extends StatelessWidget {
           children: [
             Semantics(
               liveRegion: true,
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: pinColorFor(friend, now)),
-                    child: UserAvatar(name: friend.name, avatarUrl: friend.avatar, size: 50),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${firstNameOf(friend)} est tout près',
-                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        if (detail.isNotEmpty)
-                          Text(
-                            detail,
-                            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                          ),
-                      ],
+              hint: 'Voir sur la carte',
+              child: InkWell(
+                onTap: onShow,
+                borderRadius: BorderRadius.circular(16),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: pinColorFor(friend, now)),
+                      child: UserAvatar(name: friend.name, avatarUrl: friend.avatar, size: 50),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${firstNameOf(friend)} est tout près',
+                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          if (detail.isNotEmpty)
+                            Text(
+                              detail,
+                              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 14),
             Row(
               children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: onShow,
-                    icon: const Icon(Icons.location_on_outlined),
-                    label: const Text('Voir'),
-                  ),
-                ),
+                Expanded(child: wave),
                 const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton(
