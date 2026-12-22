@@ -21,6 +21,10 @@ class FakeInvitesServer {
   List<Map<String, Object?>> outgoing = [];
   List<Map<String, Object?>> friends = [];
 
+  /// `GET /friends/{id}/history` by friend id; a friend missing here shares
+  /// an empty day.
+  final Map<int, Map<String, Object?>> days = {};
+
   /// `GET /pings`, newest first.
   List<Map<String, Object?>> pings = [];
 
@@ -106,6 +110,8 @@ class FakeInvitesServer {
       ('GET', '/api/users') => _find(request.url.queryParameters['email'] ?? ''),
       ('GET', '/api/friends') => _json(200, friends),
       ('GET', '/api/pings') => _listPings(request.url.queryParameters['since']),
+      ('GET', _) when segments.length == 4 && segments[1] == 'friends' && segments[3] == 'history' =>
+        _day(int.parse(segments[2])),
       ('POST', _) when segments.length == 3 && segments[1] == 'pings' => _wave(int.parse(segments[2])),
       ('DELETE', _) when segments.length == 3 && segments[1] == 'friends' => _unfriend(int.parse(segments[2])),
       ('GET', '/api/invites/$meId') => _json(200, {'incoming': incoming, 'outgoing': outgoing}),
@@ -139,6 +145,30 @@ class FakeInvitesServer {
     final before = friends.length;
     friends = friends.where((f) => f['id'] != id).toList();
     return friends.length == before ? _json(404, {'error': 'friend not found'}) : _json(200, {});
+  }
+
+  /// Adds a stop to friend [id]'s day, below the ones already there (the
+  /// list is newest first). A null [left] is where the friend is now.
+  void addStop(int id, {required double latitude, required double longitude, required DateTime arrived, DateTime? left, String place = ''}) {
+    final day = days[id] ?? {'shared': true, 'stops': <Object?>[]};
+    days[id] = {
+      ...day,
+      'stops': [
+        ...day['stops'] as List<Object?>,
+        {
+          'latitude': latitude,
+          'longitude': longitude,
+          'place': place,
+          'arrived_at': _date(arrived),
+          'left_at': left == null ? '' : _date(left),
+        },
+      ],
+    };
+  }
+
+  http.Response _day(int id) {
+    if (!friends.any((f) => f['id'] == id)) return _json(404, {'error': 'friend not found'});
+    return _json(200, days[id] ?? {'shared': true, 'stops': <Object?>[]});
   }
 
   /// Adds a ping from friend [id] at [at] (now by default), on top.

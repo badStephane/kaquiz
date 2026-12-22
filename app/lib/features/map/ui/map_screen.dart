@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../friends/data/friends_controller.dart';
 import '../../friends/models/friend.dart';
+import '../../history/data/place_names.dart';
+import '../../history/ui/day_history_screen.dart';
 import '../../location/location_heartbeat.dart';
 import '../../pings/data/pings_controller.dart';
 import '../../proximity/proximity_watcher.dart';
@@ -16,6 +18,7 @@ import 'friend_sheet.dart';
 import 'location_status_card.dart';
 import 'map_friends_panel.dart';
 import 'map_tiles.dart';
+import 'tile_layers.dart';
 
 /// The map tab: the user's own position, whether it reaches friends, and
 /// each friend's last known position from `GET /friends`.
@@ -30,6 +33,7 @@ class MapScreen extends StatefulWidget {
     this.proximity,
     this.pings,
     this.tiles,
+    this.places,
     this.bottomInset = 0,
   });
 
@@ -52,6 +56,9 @@ class MapScreen extends StatefulWidget {
   /// Null in tests, which have no network: no tiles are drawn.
   final MapTiles? tiles;
 
+  /// Names the places of a friend's day; the phone's geocoder when null.
+  final PlaceNamer? places;
+
   /// The height the floating navigation bar covers at the bottom.
   final double bottomInset;
 
@@ -65,8 +72,6 @@ class _MapScreenState extends State<MapScreen> {
   static const _worldCentre = LatLng(20, 0);
   static const _worldZoom = 2.0;
   static const _streetZoom = 15.0;
-  static const _darkBackground = Color(0xFF1A1B1F);
-  static const _lightBackground = Color(0xFFF2EFE9); // close to the tiles' land colour
 
   /// Room kept around a friend and the user when both are framed: the
   /// status card at the top, the friend's sheet at the bottom.
@@ -169,12 +174,24 @@ class _MapScreenState extends State<MapScreen> {
           heartbeat: widget.heartbeat,
           clock: _clock,
           pings: widget.pings,
+          onShowDay: _showDay,
         ),
       );
     } finally {
       _isSheetOpen = false;
       if (mounted && widget.selection.value == id) widget.selection.value = null;
     }
+  }
+
+  void _showDay(Friend friend) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => DayHistoryScreen(
+        friend: friend,
+        fetch: () => widget.friends.fetchDay(friend.id),
+        places: widget.places,
+        tiles: widget.tiles,
+      ),
+    ));
   }
 
   void _select(Friend friend) => widget.selection.value = friend.id;
@@ -213,16 +230,11 @@ class _MapScreenState extends State<MapScreen> {
             initialZoom: _worldZoom,
             minZoom: 2,
             maxZoom: 19,
-            // Close to the tiles' own background, so loading tiles do not flash.
-            backgroundColor: isDark ? _darkBackground : _lightBackground,
+            backgroundColor: mapBackground(isDark: isDark),
             onMapReady: _onMapReady,
           ),
           children: [
-            if (widget.tiles case final tiles?) ...[
-              _tileLayer(context, tiles, tiles.urlTemplate(isDark: isDark), isDark: isDark),
-              if (tiles.labelsUrlTemplate(isDark: isDark) case final labels?)
-                _tileLayer(context, tiles, labels, isDark: isDark, tileBuilder: _brightenLabels),
-            ],
+            if (widget.tiles case final tiles?) ...tileLayers(context, tiles, isDark: isDark),
             if (widget.proximity case final proximity?)
               ListenableBuilder(
                 listenable: proximity,
@@ -284,7 +296,7 @@ class _MapScreenState extends State<MapScreen> {
                     child: Align(
                       alignment: Alignment.bottomLeft,
                       // Required by the tile providers' terms.
-                      child: widget.tiles == null ? null : _Attribution(widget.tiles!.attribution),
+                      child: widget.tiles == null ? null : MapAttribution(widget.tiles!.attribution),
                     ),
                   ),
                   ListenableBuilder(
@@ -350,39 +362,6 @@ class _MapScreenState extends State<MapScreen> {
     if (widget.friends.status == FriendsStatus.ready) return NoFriendsCard(onAddFriend: widget.onAddFriend);
     return const SizedBox.shrink();
   }
-
-  /// OpenStreetMap's policy asks for an identifying user agent. Without a
-  /// dark style, the dark theme darkens the light tiles with a filter.
-  static Widget _tileLayer(
-    BuildContext context,
-    MapTiles tiles,
-    String urlTemplate, {
-    required bool isDark,
-    TileBuilder? tileBuilder,
-  }) {
-    return TileLayer(
-      urlTemplate: urlTemplate,
-      userAgentPackageName: 'com.badstephane.kaquiz',
-      retinaMode: tiles.hasRetina && RetinaMode.isHighDensity(context),
-      tileBuilder: tileBuilder ?? (isDark && !tiles.hasDarkStyle ? darkModeTileBuilder : null),
-    );
-  }
-
-  /// How much brighter the dark labels are drawn. Their dark halo stays dark,
-  /// so they still stand out from the roads.
-  static const _labelGain = 2.6;
-
-  static Widget _brightenLabels(BuildContext context, Widget tile, TileImage _) {
-    return ColorFiltered(
-      colorFilter: const ColorFilter.matrix(<double>[
-        _labelGain, 0, 0, 0, 0, //
-        0, _labelGain, 0, 0, 0, //
-        0, 0, _labelGain, 0, 0, //
-        0, 0, 0, 1, 0, //
-      ]),
-      child: tile,
-    );
-  }
 }
 
 /// The user's own position: a blue dot with a white ring and a soft halo.
@@ -410,26 +389,6 @@ class _OwnPositionDot extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The tiles' credit, small, on a translucent background.
-class _Attribution extends StatelessWidget {
-  const _Attribution(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface.withValues(alpha: 0.75),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(text, style: theme.textTheme.labelSmall),
     );
   }
 }

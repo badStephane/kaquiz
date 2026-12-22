@@ -29,7 +29,8 @@ type locationsHandler struct {
 }
 
 // submit serves POST /locations: it replaces the caller's last known
-// position. The app sends one every 5 seconds while it is open.
+// position and, if they share their day, adds it to their day history. The
+// app sends one every 5 seconds while it is open.
 func (h locationsHandler) submit(w http.ResponseWriter, r *http.Request) {
 	caller, ok := callerFrom(w, r)
 	if !ok {

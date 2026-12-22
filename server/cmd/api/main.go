@@ -60,7 +60,7 @@ func run(ctx context.Context, getenv func(string) string) error {
 		return err
 	}
 	queries := store.New(pool)
-	handler := httpapi.NewRouter(httpapi.Deps{Google: google, Users: queries, Accounts: queries, Invites: queries, Locations: queries, Friends: queries, Pings: queries, Tokens: tokens})
+	handler := httpapi.NewRouter(httpapi.Deps{Google: google, Users: queries, Accounts: queries, Invites: queries, Locations: queries, Friends: queries, Pings: queries, History: queries, Tokens: tokens})
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

@@ -8,6 +8,15 @@ import (
 	"time"
 )
 
+type DayStop struct {
+	ID         int64
+	UserID     int64
+	Latitude   float64
+	Longitude  float64
+	ArrivedAt  time.Time
+	LastSeenAt time.Time
+}
+
 type Friendship struct {
 	UserLow   int64
 	UserHigh  int64

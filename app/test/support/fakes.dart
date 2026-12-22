@@ -1,6 +1,7 @@
 import 'package:kaquiz/features/auth/data/google_id_token_source.dart';
 import 'package:kaquiz/features/auth/data/token_store.dart';
 import 'package:kaquiz/core/api/api_exception.dart';
+import 'package:kaquiz/features/history/data/place_names.dart';
 import 'package:kaquiz/features/location/location_repository.dart';
 import 'package:kaquiz/features/location/location_service.dart';
 import 'package:kaquiz/features/onboarding/data/onboarding_store.dart';
@@ -129,5 +130,20 @@ class FakeLocationSender implements LocationSender {
     final error = this.error;
     if (error != null) throw error;
     sent.add(position);
+  }
+}
+
+/// Names places from [names], keyed by "latitude,longitude"; null for the
+/// others. [lookUps] counts the calls.
+class FakePlaceNamer implements PlaceNamer {
+  FakePlaceNamer([this.names = const {}]);
+
+  final Map<String, String> names;
+  int lookUps = 0;
+
+  @override
+  Future<String?> nameOf(double latitude, double longitude) async {
+    lookUps++;
+    return names['$latitude,$longitude'];
   }
 }
