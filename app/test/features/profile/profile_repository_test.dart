@@ -70,6 +70,21 @@ void main() {
     expect(me.name, 'Ana');
   });
 
+  test('sends only the settings that change', () async {
+    late http.Request sent;
+    final repository = repositoryWith((request) async {
+      sent = request;
+      return http.Response(jsonEncode({...meJson, 'share_day': true}), 200);
+    });
+
+    final me = await repository.updateSettings(shareDay: true);
+
+    expect(sent.method, 'PUT');
+    expect(sent.url.path, '/api/users');
+    expect(jsonDecode(sent.body), {'share_day': true});
+    expect(me.shareDay, isTrue);
+  });
+
   test('without a session, fails like an expired token and calls nothing', () async {
     var calls = 0;
     final repository = repositoryWith((_) async {

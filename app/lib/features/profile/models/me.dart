@@ -39,6 +39,15 @@ class Me {
   final bool proximityAlerts;
   final bool shareDay;
 
+  Me copyWith({bool? proximityAlerts, bool? shareDay}) => Me(
+        id: id,
+        name: name,
+        avatar: avatar,
+        email: email,
+        proximityAlerts: proximityAlerts ?? this.proximityAlerts,
+        shareDay: shareDay ?? this.shareDay,
+      );
+
   static String _stringOr(Object? value) => value is String ? value : '';
   static bool _boolOr(Object? value) => value is bool ? value : true;
 }

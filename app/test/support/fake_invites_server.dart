@@ -5,11 +5,12 @@ import 'package:http/testing.dart';
 import 'package:kaquiz/core/api/api_client.dart';
 import 'package:kaquiz/features/friends/data/friends_repository.dart';
 import 'package:kaquiz/features/invites/data/invites_repository.dart';
+import 'package:kaquiz/features/profile/data/profile_repository.dart';
 
 import 'fakes.dart';
 
-/// The invite and friend routes of the API, in memory. The signed-in user
-/// is [meId].
+/// The user, invite and friend routes of the API, in memory. The signed-in
+/// user is [meId], described by [me].
 class FakeInvitesServer {
   static const meId = 7;
 
@@ -19,10 +20,21 @@ class FakeInvitesServer {
   List<Map<String, Object?>> outgoing = [];
   List<Map<String, Object?>> friends = [];
 
+  /// `GET /users/me`; `PUT /users` merges its body in.
+  Map<String, Object?> me = {
+    'id': meId,
+    'name': 'Ana',
+    'avatar': '',
+    'email': 'ana@example.com',
+    'proximity_alerts': true,
+    'share_day': true,
+  };
+
   /// Status answered by every call when set: 500, 401...
   int? failWith;
 
-  /// Status of `POST /invites/{id}` (and accept, decline) when set.
+  /// Status of the changes when set: `POST /invites/{id}` (and accept,
+  /// decline), `DELETE /friends/{id}` and `PUT /users`.
   int? postStatus;
   bool isOffline = false;
 
@@ -36,6 +48,9 @@ class FakeInvitesServer {
 
   FriendsRepository friendsRepository({String? token = 'server-token'}) =>
       FriendsRepository(api: _api, tokens: MemoryTokenStore(token));
+
+  ProfileRepository profileRepository({String? token = 'server-token'}) =>
+      ProfileRepository(api: _api, tokens: MemoryTokenStore(token));
 
   ApiClient get _api => ApiClient(baseUrl: Uri.parse('http://server:8080'), httpClient: MockClient(handle));
 
@@ -73,7 +88,8 @@ class FakeInvitesServer {
     final path = request.url.path;
     final segments = request.url.pathSegments; // api, invites, 3, accept
     return switch ((request.method, path)) {
-      ('GET', '/api/users/me') => _json(200, {'id': meId, 'name': 'Ana', 'email': 'ana@example.com'}),
+      ('GET', '/api/users/me') => _json(200, me),
+      ('PUT', '/api/users') => _update(jsonDecode(request.body) as Map<String, dynamic>),
       ('GET', '/api/users') => _find(request.url.queryParameters['email'] ?? ''),
       ('GET', '/api/friends') => _json(200, friends),
       ('DELETE', _) when segments.length == 3 && segments[1] == 'friends' => _unfriend(int.parse(segments[2])),
@@ -108,6 +124,12 @@ class FakeInvitesServer {
     final before = friends.length;
     friends = friends.where((f) => f['id'] != id).toList();
     return friends.length == before ? _json(404, {'error': 'friend not found'}) : _json(200, {});
+  }
+
+  http.Response _update(Map<String, dynamic> body) {
+    if (postStatus case final status?) return _json(status, {'error': 'refused'});
+    me = {...me, ...body};
+    return _json(200, me);
   }
 
   static Map<String, Object?> _summary(int id, String name) => {'id': id, 'name': name, 'avatar': ''};

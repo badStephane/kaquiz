@@ -13,7 +13,9 @@ import '../../location/location_repository.dart';
 import '../../location/location_service.dart';
 import '../../map/ui/map_screen.dart';
 import '../../map/ui/map_tiles.dart';
-import 'coming_soon_tab.dart';
+import '../../profile/data/profile_controller.dart';
+import '../../profile/data/profile_repository.dart';
+import '../../profile/ui/profile_screen.dart';
 import 'home_nav_bar.dart';
 
 /// The signed-in app: five tabs behind a floating bar, the map first.
@@ -28,6 +30,7 @@ class HomeShell extends StatefulWidget {
     required this.locations,
     required this.invites,
     required this.friends,
+    required this.profile,
     required this.onSessionExpired,
     required this.onSignOut,
     this.mapTiles,
@@ -38,6 +41,7 @@ class HomeShell extends StatefulWidget {
   final LocationSender locations;
   final InvitesRepository invites;
   final FriendsRepository friends;
+  final ProfileRepository profile;
   final VoidCallback onSessionExpired;
   final VoidCallback onSignOut;
   final MapTiles? mapTiles;
@@ -51,6 +55,7 @@ class _HomeShellState extends State<HomeShell> {
   late final AppLifecycleListener _lifecycle;
   late final InvitesController _invites;
   late final FriendsController _friends;
+  late final ProfileController _profile;
 
   /// The friend shown on the map, chosen there or from the Amis tab.
   final _mapSelection = ValueNotifier<int?>(null);
@@ -62,6 +67,7 @@ class _HomeShellState extends State<HomeShell> {
     _invites = InvitesController(repository: widget.invites, onSessionExpired: widget.onSessionExpired);
     _invites.refresh();
     _friends = FriendsController(repository: widget.friends, onSessionExpired: widget.onSessionExpired)..start();
+    _profile = ProfileController(repository: widget.profile, onSessionExpired: widget.onSessionExpired)..load();
     _heartbeat = LocationHeartbeat(
       permissions: widget.permissions,
       positions: widget.positions,
@@ -89,6 +95,7 @@ class _HomeShellState extends State<HomeShell> {
     if (_tab != tab) {
       if (tab == HomeTab.requests) _invites.refresh();
       if (tab == HomeTab.friends) _friends.refresh();
+      if (tab == HomeTab.profile) _profile.load();
     }
     setState(() => _tab = tab);
   }
@@ -102,6 +109,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _invites.dispose();
     _friends.dispose();
+    _profile.dispose();
     _mapSelection.dispose();
     _lifecycle.dispose();
     _heartbeat.dispose();
@@ -143,11 +151,12 @@ class _HomeShellState extends State<HomeShell> {
             onSessionExpired: widget.onSessionExpired,
             bottomInset: HomeNavBar.insetOf(context),
           ),
-          ComingSoonTab(
-            title: 'Profil',
-            icon: Icons.person_outline,
-            message: 'Votre profil et vos réglages arrivent bientôt.',
-            action: OutlinedButton(onPressed: widget.onSignOut, child: const Text('Se déconnecter')),
+          ProfileScreen(
+            controller: _profile,
+            heartbeat: _heartbeat,
+            permissions: widget.permissions,
+            onSignOut: widget.onSignOut,
+            bottomInset: HomeNavBar.insetOf(context),
           ),
         ],
       ),
