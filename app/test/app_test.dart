@@ -9,6 +9,7 @@ import 'package:kaquiz/features/auth/data/auth_controller.dart';
 import 'package:kaquiz/features/auth/data/auth_repository.dart';
 import 'package:kaquiz/features/auth/ui/sign_in_screen.dart';
 import 'package:kaquiz/features/friends/data/friends_repository.dart';
+import 'package:kaquiz/features/pings/data/pings_repository.dart';
 import 'package:kaquiz/features/home/ui/home_shell.dart';
 import 'package:kaquiz/features/invites/data/invites_repository.dart';
 import 'package:kaquiz/features/location/location_service.dart';
@@ -33,6 +34,7 @@ class TestApp {
     profile = ProfileRepository(api: api, tokens: tokens);
     invites = InvitesRepository(api: api, tokens: tokens);
     friends = FriendsRepository(api: api, tokens: tokens);
+    pings = PingsRepository(api: api, tokens: tokens);
   }
 
   final MemoryTokenStore tokens;
@@ -43,6 +45,7 @@ class TestApp {
   late final ProfileRepository profile;
   late final InvitesRepository invites;
   late final FriendsRepository friends;
+  late final PingsRepository pings;
   final positions = FakePositionSource();
   final locations = FakeLocationSender();
 
@@ -50,7 +53,7 @@ class TestApp {
     final Object body = switch (request.url.path) {
       '/api/auth' => {'access_token': 'server-token'},
       '/api/invites/7' => {'incoming': [], 'outgoing': []},
-      '/api/friends' => [],
+      '/api/friends' || '/api/pings' => [],
       _ => {'id': 7, 'name': 'Ana Diaz', 'avatar': '', 'email': 'ana@example.com'},
     };
     return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
@@ -66,6 +69,7 @@ class TestApp {
           locations: locations,
           invites: invites,
           friends: friends,
+          pings: pings,
         ),
       );
 

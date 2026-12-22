@@ -15,6 +15,9 @@ import '../../map/ui/map_screen.dart';
 import '../../map/ui/map_tiles.dart';
 import '../../profile/data/profile_controller.dart';
 import '../../profile/data/profile_repository.dart';
+import '../../pings/data/pings_controller.dart';
+import '../../pings/data/pings_repository.dart';
+import '../../pings/ui/ping_card.dart';
 import '../../profile/ui/profile_screen.dart';
 import '../../proximity/proximity_watcher.dart';
 import '../../proximity/ui/proximity_alert_card.dart';
@@ -32,6 +35,7 @@ class HomeShell extends StatefulWidget {
     required this.locations,
     required this.invites,
     required this.friends,
+    required this.pings,
     required this.profile,
     required this.onSessionExpired,
     required this.onSignOut,
@@ -43,6 +47,7 @@ class HomeShell extends StatefulWidget {
   final LocationSender locations;
   final InvitesRepository invites;
   final FriendsRepository friends;
+  final PingsRepository pings;
   final ProfileRepository profile;
   final VoidCallback onSessionExpired;
   final VoidCallback onSignOut;
@@ -59,6 +64,7 @@ class _HomeShellState extends State<HomeShell> {
   late final FriendsController _friends;
   late final ProfileController _profile;
   late final ProximityWatcher _proximity;
+  late final PingsController _pings;
 
   /// The friend shown on the map, chosen there or from the Amis tab.
   final _mapSelection = ValueNotifier<int?>(null);
@@ -70,6 +76,7 @@ class _HomeShellState extends State<HomeShell> {
     _invites = InvitesController(repository: widget.invites, onSessionExpired: widget.onSessionExpired);
     _invites.refresh();
     _friends = FriendsController(repository: widget.friends, onSessionExpired: widget.onSessionExpired)..start();
+    _pings = PingsController(repository: widget.pings, onSessionExpired: widget.onSessionExpired)..start();
     _profile = ProfileController(repository: widget.profile, onSessionExpired: widget.onSessionExpired)..load();
     _heartbeat = LocationHeartbeat(
       permissions: widget.permissions,
@@ -93,12 +100,14 @@ class _HomeShellState extends State<HomeShell> {
   void _resume() {
     _heartbeat.start();
     _friends.start();
+    _pings.start();
     _invites.refresh();
   }
 
   void _hide() {
     _heartbeat.stop();
     _friends.stop();
+    _pings.stop();
   }
 
   void _select(HomeTab tab) {
@@ -118,6 +127,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _proximity.dispose();
+    _pings.dispose();
     _invites.dispose();
     _friends.dispose();
     _profile.dispose();
@@ -155,6 +165,7 @@ class _HomeShellState extends State<HomeShell> {
                 selection: _mapSelection,
                 onAddFriend: () => _select(HomeTab.add),
                 proximity: _proximity,
+                pings: _pings,
             tiles: widget.mapTiles,
                 bottomInset: HomeNavBar.insetOf(context),
               ),
@@ -178,7 +189,24 @@ class _HomeShellState extends State<HomeShell> {
             left: 16,
             right: 16,
             bottom: HomeNavBar.insetOf(context) + 12,
-            child: ProximityAlertOverlay(watcher: _proximity, now: _heartbeat.now, onShow: _showOnMap),
+            child: ProximityAlertOverlay(
+              watcher: _proximity,
+              pings: _pings,
+              now: _heartbeat.now,
+              onShow: _showOnMap,
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 16,
+            right: 16,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: PingOverlay(pings: _pings, friends: _friends, heartbeat: _heartbeat),
+              ),
+            ),
           ),
         ],
       ),

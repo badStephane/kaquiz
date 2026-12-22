@@ -28,6 +28,19 @@ type Location struct {
 	RecordedAt time.Time
 }
 
+type Ping struct {
+	ID          int64
+	SenderID    int64
+	RecipientID int64
+	CreatedAt   time.Time
+}
+
+type PingLimit struct {
+	SenderID    int64
+	RecipientID int64
+	LastSentAt  time.Time
+}
+
 type User struct {
 	ID              int64
 	GoogleSub       string

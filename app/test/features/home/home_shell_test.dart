@@ -21,6 +21,7 @@ Future<int Function()> pumpShell(
       locations: FakeLocationSender(),
       invites: server.repository(),
       friends: server.friendsRepository(),
+      pings: server.pingsRepository(),
       profile: server.profileRepository(),
       onSessionExpired: () {},
       onSignOut: () => signOuts++,
@@ -97,7 +98,7 @@ void main() {
     await pumpShell(tester, invites: server, access: LocationAccess.granted);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Voir'));
+    await tester.tap(find.text('Awa est tout près'));
     await tester.pumpAndSettle();
 
     expect(find.text('Awa est tout près'), findsNothing);
@@ -147,5 +148,83 @@ void main() {
     await tester.tap(find.text('Se déconnecter'));
 
     expect(signOuts(), 1);
+  });
+
+  testWidgets('shows a ping on any tab, with how far the friend is, until put off', (tester) async {
+    final server = FakeInvitesServer()
+      ..addFriend(2, 'Awa Diop', latitude: 14.68515, longitude: -17.4467)
+      ..pingFrom(2, 'Awa Diop');
+    await pumpShell(tester, invites: server, access: LocationAccess.granted);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Awa vous fait signe'), findsOneWidget);
+    expect(find.textContaining('À 850 m'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Profil'));
+    await tester.pumpAndSettle();
+    expect(isOnScreen(tester, find.text('Awa vous fait signe')), isTrue);
+
+    await tester.tap(find.text('Plus tard'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Awa vous fait signe'), findsNothing);
+    expect(server.waves, isEmpty);
+  });
+
+  testWidgets('waves back from a ping', (tester) async {
+    final server = FakeInvitesServer()..pingFrom(2, 'Awa Diop');
+    await pumpShell(tester, invites: server);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Répondre'));
+    await tester.pumpAndSettle();
+
+    expect(server.waves, [2]);
+    expect(find.text('Vous avez fait signe à Awa'), findsOneWidget);
+    expect(find.text('Awa vous fait signe'), findsNothing);
+  });
+
+  testWidgets('waves at a friend from their sheet on the map', (tester) async {
+    final server = FakeInvitesServer()..addFriend(2, 'Awa Diop', latitude: 14.68515, longitude: -17.4467);
+    await pumpShell(tester, invites: server);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Amis'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Awa Diop'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Faire signe'));
+    await tester.pumpAndSettle();
+
+    expect(server.waves, [2]);
+    expect(find.text('Vous avez fait signe à Awa'), findsOneWidget);
+  });
+
+  testWidgets('says when a wave comes too soon after the last one', (tester) async {
+    final server = FakeInvitesServer()
+      ..addFriend(2, 'Awa Diop', latitude: 14.68515, longitude: -17.4467)
+      ..waveStatus = 429;
+    await pumpShell(tester, invites: server);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Amis'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Awa Diop'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Faire signe'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vous avez déjà fait signe à Awa il y a moins d\'une minute.'), findsOneWidget);
+  });
+
+  testWidgets('waves at a nearby friend from the alert, which then goes', (tester) async {
+    final server = FakeInvitesServer()..addFriend(2, 'Awa Diop', latitude: 14.6900, longitude: -17.4467);
+    await pumpShell(tester, invites: server, access: LocationAccess.granted);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Faire signe'));
+    await tester.pumpAndSettle();
+
+    expect(server.waves, [2]);
+    expect(find.text('Awa est tout près'), findsNothing);
   });
 }

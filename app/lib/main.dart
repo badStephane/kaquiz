@@ -8,6 +8,7 @@ import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/google_id_token_source.dart';
 import 'features/auth/data/token_store.dart';
 import 'features/friends/data/friends_repository.dart';
+import 'features/pings/data/pings_repository.dart';
 import 'features/invites/data/invites_repository.dart';
 import 'features/location/location_repository.dart';
 import 'features/location/location_service.dart';
@@ -35,6 +36,7 @@ void main() {
       locations: LocationRepository(api: api, tokens: tokens),
       invites: InvitesRepository(api: api, tokens: tokens),
       friends: FriendsRepository(api: api, tokens: tokens),
+      pings: PingsRepository(api: api, tokens: tokens),
       mapTiles: MapTiles.fromApiKey(Env.cartoApiKey),
     ),
   ));

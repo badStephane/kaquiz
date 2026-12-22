@@ -5,6 +5,7 @@ import 'package:http/testing.dart';
 import 'package:kaquiz/core/api/api_client.dart';
 import 'package:kaquiz/features/friends/data/friends_repository.dart';
 import 'package:kaquiz/features/invites/data/invites_repository.dart';
+import 'package:kaquiz/features/pings/data/pings_repository.dart';
 import 'package:kaquiz/features/profile/data/profile_repository.dart';
 
 import 'fakes.dart';
@@ -19,6 +20,15 @@ class FakeInvitesServer {
   List<Map<String, Object?>> incoming = [];
   List<Map<String, Object?>> outgoing = [];
   List<Map<String, Object?>> friends = [];
+
+  /// `GET /pings`, newest first.
+  List<Map<String, Object?>> pings = [];
+
+  /// Friend ids the signed-in user waved at, in order.
+  final List<int> waves = [];
+
+  /// Status of `POST /pings/{id}` when set: 429, 404...
+  int? waveStatus;
 
   /// `GET /users/me`; `PUT /users` merges its body in.
   Map<String, Object?> me = {
@@ -48,6 +58,9 @@ class FakeInvitesServer {
 
   FriendsRepository friendsRepository({String? token = 'server-token'}) =>
       FriendsRepository(api: _api, tokens: MemoryTokenStore(token));
+
+  PingsRepository pingsRepository({String? token = 'server-token'}) =>
+      PingsRepository(api: _api, tokens: MemoryTokenStore(token));
 
   ProfileRepository profileRepository({String? token = 'server-token'}) =>
       ProfileRepository(api: _api, tokens: MemoryTokenStore(token));
@@ -92,6 +105,8 @@ class FakeInvitesServer {
       ('PUT', '/api/users') => _update(jsonDecode(request.body) as Map<String, dynamic>),
       ('GET', '/api/users') => _find(request.url.queryParameters['email'] ?? ''),
       ('GET', '/api/friends') => _json(200, friends),
+      ('GET', '/api/pings') => _listPings(request.url.queryParameters['since']),
+      ('POST', _) when segments.length == 3 && segments[1] == 'pings' => _wave(int.parse(segments[2])),
       ('DELETE', _) when segments.length == 3 && segments[1] == 'friends' => _unfriend(int.parse(segments[2])),
       ('GET', '/api/invites/$meId') => _json(200, {'incoming': incoming, 'outgoing': outgoing}),
       ('POST', _) when segments.length == 3 => _send(int.parse(segments[2])),
@@ -124,6 +139,26 @@ class FakeInvitesServer {
     final before = friends.length;
     friends = friends.where((f) => f['id'] != id).toList();
     return friends.length == before ? _json(404, {'error': 'friend not found'}) : _json(200, {});
+  }
+
+  /// Adds a ping from friend [id] at [at] (now by default), on top.
+  void pingFrom(int id, String name, {DateTime? at}) => pings = [
+        {'id': 500 + pings.length, 'sender': _summary(id, name), 'created_at': _date(at)},
+        ...pings,
+      ];
+
+  http.Response _listPings(String? since) {
+    final after = since == null ? null : DateTime.parse(since);
+    return _json(200, [
+      for (final ping in pings)
+        if (after == null || DateTime.parse(ping['created_at'] as String).isAfter(after)) ping,
+    ]);
+  }
+
+  http.Response _wave(int id) {
+    if (waveStatus case final status?) return _json(status, {'error': 'refused'});
+    waves.add(id);
+    return _json(200, {});
   }
 
   http.Response _update(Map<String, dynamic> body) {

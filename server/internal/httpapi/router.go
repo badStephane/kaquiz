@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/badStephane/kaquiz/server/internal/auth"
 )
@@ -17,7 +18,11 @@ type Deps struct {
 	Invites   inviteStore
 	Locations locationStore
 	Friends   friendStore
+	Pings     pingStore
 	Tokens    *auth.TokenIssuer
+
+	// Now is the clock; nil means time.Now. Tests fix it.
+	Now func() time.Time
 }
 
 // NewRouter returns the API's handler. Every route other than POST /auth
@@ -45,5 +50,13 @@ func NewRouter(d Deps) http.Handler {
 	friends := friendsHandler{friends: d.Friends}
 	mux.Handle("GET "+basePath+"/friends", signedIn(http.HandlerFunc(friends.list)))
 	mux.Handle("DELETE "+basePath+"/friends/{id}", signedIn(http.HandlerFunc(friends.remove)))
+
+	now := d.Now
+	if now == nil {
+		now = time.Now
+	}
+	pings := pingsHandler{pings: d.Pings, now: now}
+	mux.Handle("POST "+basePath+"/pings/{friend_id}", signedIn(http.HandlerFunc(pings.send)))
+	mux.Handle("GET "+basePath+"/pings", signedIn(http.HandlerFunc(pings.list)))
 	return mux
 }

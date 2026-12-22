@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../friends/data/friends_controller.dart';
 import '../../friends/models/friend.dart';
 import '../../location/location_heartbeat.dart';
+import '../../pings/data/pings_controller.dart';
 import '../../proximity/proximity_watcher.dart';
 import '../../location/location_service.dart';
 import 'friend_pin.dart';
@@ -27,6 +28,7 @@ class MapScreen extends StatefulWidget {
     required this.selection,
     required this.onAddFriend,
     this.proximity,
+    this.pings,
     this.tiles,
     this.bottomInset = 0,
   });
@@ -43,6 +45,9 @@ class MapScreen extends StatefulWidget {
 
   /// While it shows an alert, the map draws the alert radius around the user.
   final ProximityWatcher? proximity;
+
+  /// Offers "Faire signe" in a friend's sheet when given.
+  final PingsController? pings;
 
   /// Null in tests, which have no network: no tiles are drawn.
   final MapTiles? tiles;
@@ -163,6 +168,7 @@ class _MapScreenState extends State<MapScreen> {
           controller: widget.friends,
           heartbeat: widget.heartbeat,
           clock: _clock,
+          pings: widget.pings,
         ),
       );
     } finally {

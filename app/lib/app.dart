@@ -4,6 +4,7 @@ import 'core/theme/app_theme.dart';
 import 'features/auth/data/auth_controller.dart';
 import 'features/auth/ui/sign_in_screen.dart';
 import 'features/friends/data/friends_repository.dart';
+import 'features/pings/data/pings_repository.dart';
 import 'features/home/ui/home_shell.dart';
 import 'features/invites/data/invites_repository.dart';
 import 'features/location/location_repository.dart';
@@ -26,6 +27,7 @@ class AppServices {
     required this.locations,
     required this.invites,
     required this.friends,
+    required this.pings,
     this.mapTiles,
   });
 
@@ -37,6 +39,7 @@ class AppServices {
   final LocationSender locations;
   final InvitesRepository invites;
   final FriendsRepository friends;
+  final PingsRepository pings;
 
   /// Null in tests, which have no network: the map draws no tiles.
   final MapTiles? mapTiles;
@@ -133,6 +136,7 @@ class _AuthGateState extends State<_AuthGate> {
           locations: services.locations,
           invites: services.invites,
           friends: services.friends,
+          pings: services.pings,
           profile: services.profile,
           onSessionExpired: _auth.signOut,
           onSignOut: _auth.signOut,
