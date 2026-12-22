@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../friends/data/friends_controller.dart';
 import '../../friends/models/friend.dart';
 import '../../location/location_heartbeat.dart';
+import '../../proximity/proximity_watcher.dart';
 import '../../location/location_service.dart';
 import 'friend_pin.dart';
 import 'friend_sheet.dart';
@@ -25,6 +26,7 @@ class MapScreen extends StatefulWidget {
     required this.friends,
     required this.selection,
     required this.onAddFriend,
+    this.proximity,
     this.tiles,
     this.bottomInset = 0,
   });
@@ -38,6 +40,9 @@ class MapScreen extends StatefulWidget {
   final ValueNotifier<int?> selection;
 
   final VoidCallback onAddFriend;
+
+  /// While it shows an alert, the map draws the alert radius around the user.
+  final ProximityWatcher? proximity;
 
   /// Null in tests, which have no network: no tiles are drawn.
   final MapTiles? tiles;
@@ -212,6 +217,11 @@ class _MapScreenState extends State<MapScreen> {
               if (tiles.labelsUrlTemplate(isDark: isDark) case final labels?)
                 _tileLayer(context, tiles, labels, isDark: isDark, tileBuilder: _brightenLabels),
             ],
+            if (widget.proximity case final proximity?)
+              ListenableBuilder(
+                listenable: proximity,
+                builder: (context, _) => CircleLayer(circles: [?_alertRadius(proximity)]),
+              ),
             ListenableBuilder(
               listenable: Listenable.merge([widget.heartbeat, widget.friends, widget.selection]),
               builder: (context, _) => PolylineLayer(polylines: [?_lineToSelected()]),
@@ -293,6 +303,20 @@ class _MapScreenState extends State<MapScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// The radius within which a friend raised the alert on screen.
+  CircleMarker? _alertRadius(ProximityWatcher proximity) {
+    final me = widget.heartbeat.position;
+    if (proximity.current == null || me == null) return null;
+    return CircleMarker(
+      point: LatLng(me.latitude, me.longitude),
+      radius: ProximityWatcher.radiusMeters,
+      useRadiusInMeter: true,
+      color: AppColors.blue.withValues(alpha: 0.08),
+      borderColor: AppColors.blue.withValues(alpha: 0.6),
+      borderStrokeWidth: 2,
     );
   }
 

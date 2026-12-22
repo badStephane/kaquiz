@@ -1,17 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaquiz/features/home/ui/home_shell.dart';
+import 'package:kaquiz/features/location/location_service.dart';
 import 'package:kaquiz/features/map/ui/map_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_invites_server.dart';
 import '../../support/fakes.dart';
 
-Future<int Function()> pumpShell(WidgetTester tester, {FakeInvitesServer? invites}) async {
+Future<int Function()> pumpShell(
+  WidgetTester tester, {
+  FakeInvitesServer? invites,
+  LocationAccess access = LocationAccess.denied,
+}) async {
   var signOuts = 0;
   final server = invites ?? FakeInvitesServer();
   await tester.pumpWidget(MaterialApp(
     home: HomeShell(
-      permissions: FakeLocationPermissions(),
+      permissions: FakeLocationPermissions(access: access),
       positions: FakePositionSource(),
       locations: FakeLocationSender(),
       invites: server.repository(),
@@ -68,6 +73,45 @@ void main() {
 
     expect(isOnScreen(tester, find.text('Retirer des amis')), isTrue);
     expect(find.text('En ligne · position reçue il y a 0 s'), findsOneWidget);
+  });
+
+  testWidgets('alerts when a friend is nearby, on any tab, until ignored', (tester) async {
+    final server = FakeInvitesServer()..addFriend(2, 'Awa Diop', latitude: 14.6900, longitude: -17.4467);
+    await pumpShell(tester, invites: server, access: LocationAccess.granted);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Awa est tout près'), findsOneWidget);
+    expect(find.textContaining('À 310 m de vous'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Amis'));
+    await tester.pumpAndSettle();
+    expect(isOnScreen(tester, find.text('Awa est tout près')), isTrue);
+
+    await tester.tap(find.text('Ignorer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Awa est tout près'), findsNothing);
+  });
+
+  testWidgets('shows the nearby friend on the map from the alert', (tester) async {
+    final server = FakeInvitesServer()..addFriend(2, 'Awa Diop', latitude: 14.6900, longitude: -17.4467);
+    await pumpShell(tester, invites: server, access: LocationAccess.granted);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Voir'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Awa est tout près'), findsNothing);
+    expect(isOnScreen(tester, find.text('Retirer des amis')), isTrue);
+  });
+
+  testWidgets('raises no alert when the user turned them off', (tester) async {
+    final server = FakeInvitesServer()
+      ..addFriend(2, 'Awa Diop', latitude: 14.6900, longitude: -17.4467)
+      ..me = {...FakeInvitesServer().me, 'proximity_alerts': false};
+    await pumpShell(tester, invites: server, access: LocationAccess.granted);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Awa est tout près'), findsNothing);
   });
 
   testWidgets('marks Demandes while requests wait for an answer', (tester) async {

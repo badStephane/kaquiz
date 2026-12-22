@@ -16,6 +16,8 @@ import '../../map/ui/map_tiles.dart';
 import '../../profile/data/profile_controller.dart';
 import '../../profile/data/profile_repository.dart';
 import '../../profile/ui/profile_screen.dart';
+import '../../proximity/proximity_watcher.dart';
+import '../../proximity/ui/proximity_alert_card.dart';
 import 'home_nav_bar.dart';
 
 /// The signed-in app: five tabs behind a floating bar, the map first.
@@ -56,6 +58,7 @@ class _HomeShellState extends State<HomeShell> {
   late final InvitesController _invites;
   late final FriendsController _friends;
   late final ProfileController _profile;
+  late final ProximityWatcher _proximity;
 
   /// The friend shown on the map, chosen there or from the Amis tab.
   final _mapSelection = ValueNotifier<int?>(null);
@@ -73,6 +76,13 @@ class _HomeShellState extends State<HomeShell> {
       positions: widget.positions,
       sender: widget.locations,
       onSessionExpired: widget.onSessionExpired,
+    );
+    _proximity = ProximityWatcher(
+      friends: _friends,
+      heartbeat: _heartbeat,
+      settings: _profile,
+      isEnabled: () => _profile.me?.proximityAlerts ?? false,
+      now: _heartbeat.now,
     );
     _lifecycle = AppLifecycleListener(onResume: _resume, onHide: _hide);
     _heartbeat.start();
@@ -107,6 +117,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    _proximity.dispose();
     _invites.dispose();
     _friends.dispose();
     _profile.dispose();
@@ -120,43 +131,54 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(
-        index: _tab.index,
+      body: Stack(
         children: [
-          FriendsScreen(
-            controller: _friends,
-            heartbeat: _heartbeat,
-            onAddFriend: () => _select(HomeTab.add),
-            onShowOnMap: _showOnMap,
-            bottomInset: HomeNavBar.insetOf(context),
-          ),
-          InvitesScreen(
-            controller: _invites,
-            onAddFriend: () => _select(HomeTab.add),
-            bottomInset: HomeNavBar.insetOf(context),
-          ),
-          MapScreen(
-            heartbeat: _heartbeat,
-            permissions: widget.permissions,
-            friends: _friends,
-            selection: _mapSelection,
-            onAddFriend: () => _select(HomeTab.add),
+          IndexedStack(
+            index: _tab.index,
+            children: [
+              FriendsScreen(
+                controller: _friends,
+                heartbeat: _heartbeat,
+                onAddFriend: () => _select(HomeTab.add),
+                onShowOnMap: _showOnMap,
+                bottomInset: HomeNavBar.insetOf(context),
+              ),
+              InvitesScreen(
+                controller: _invites,
+                onAddFriend: () => _select(HomeTab.add),
+                bottomInset: HomeNavBar.insetOf(context),
+              ),
+              MapScreen(
+                heartbeat: _heartbeat,
+                permissions: widget.permissions,
+                friends: _friends,
+                selection: _mapSelection,
+                onAddFriend: () => _select(HomeTab.add),
+                proximity: _proximity,
             tiles: widget.mapTiles,
-            bottomInset: HomeNavBar.insetOf(context),
+                bottomInset: HomeNavBar.insetOf(context),
+              ),
+              SearchUserScreen(
+                repository: widget.invites,
+                controller: _invites,
+                onShowMap: () => _select(HomeTab.map),
+                onSessionExpired: widget.onSessionExpired,
+                bottomInset: HomeNavBar.insetOf(context),
+              ),
+              ProfileScreen(
+                controller: _profile,
+                heartbeat: _heartbeat,
+                permissions: widget.permissions,
+                onSignOut: widget.onSignOut,
+                bottomInset: HomeNavBar.insetOf(context),
+              ),
+            ],
           ),
-          SearchUserScreen(
-            repository: widget.invites,
-            controller: _invites,
-            onShowMap: () => _select(HomeTab.map),
-            onSessionExpired: widget.onSessionExpired,
-            bottomInset: HomeNavBar.insetOf(context),
-          ),
-          ProfileScreen(
-            controller: _profile,
-            heartbeat: _heartbeat,
-            permissions: widget.permissions,
-            onSignOut: widget.onSignOut,
-            bottomInset: HomeNavBar.insetOf(context),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: HomeNavBar.insetOf(context) + 12,
+            child: ProximityAlertOverlay(watcher: _proximity, now: _heartbeat.now, onShow: _showOnMap),
           ),
         ],
       ),
