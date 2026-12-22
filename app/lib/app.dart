@@ -133,6 +133,7 @@ class _AuthGateState extends State<_AuthGate> {
           locations: services.locations,
           invites: services.invites,
           friends: services.friends,
+          profile: services.profile,
           onSessionExpired: _auth.signOut,
           onSignOut: _auth.signOut,
           mapTiles: services.mapTiles,

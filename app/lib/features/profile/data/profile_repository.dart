@@ -24,6 +24,17 @@ class ProfileRepository {
     return _parse(body);
   }
 
+  /// Saves the settings given, leaves the others unchanged, and returns the
+  /// updated profile.
+  Future<Me> updateSettings({bool? proximityAlerts, bool? shareDay}) async {
+    final body = await _api.putJson(
+      '/users',
+      {'proximity_alerts': ?proximityAlerts, 'share_day': ?shareDay},
+      accessToken: await _token(),
+    );
+    return _parse(body);
+  }
+
   Future<String> _token() => requireAccessToken(_tokens);
 
   static Me _parse(Map<String, dynamic> body) {

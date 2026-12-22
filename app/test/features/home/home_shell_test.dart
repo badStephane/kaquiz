@@ -16,6 +16,7 @@ Future<int Function()> pumpShell(WidgetTester tester, {FakeInvitesServer? invite
       locations: FakeLocationSender(),
       invites: server.repository(),
       friends: server.friendsRepository(),
+      profile: server.profileRepository(),
       onSessionExpired: () {},
       onSignOut: () => signOuts++,
     ),
@@ -96,8 +97,10 @@ void main() {
     final signOuts = await pumpShell(tester);
 
     await tester.tap(find.bySemanticsLabel('Profil'));
-    await tester.pump();
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Se déconnecter'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Se déconnecter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Se déconnecter'));
 
     expect(signOuts(), 1);
   });

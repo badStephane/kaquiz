@@ -135,7 +135,9 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Profil'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Se déconnecter'));
+    await tester.ensureVisible(find.text('Se déconnecter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
 
     expect(app.tokens.token, isNull);
