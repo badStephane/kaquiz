@@ -73,7 +73,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(isOnScreen(tester, find.text('Retirer des amis')), isTrue);
-    expect(find.text('En ligne · position reçue il y a 0 s'), findsOneWidget);
+    // The age follows the real clock: "0 s", or "1 s" on a busy machine.
+    expect(find.textContaining(RegExp(r'^En ligne · position reçue il y a \d s$')), findsOneWidget);
   });
 
   testWidgets('alerts when a friend is nearby, on any tab, until ignored', (tester) async {

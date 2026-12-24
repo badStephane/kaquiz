@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -102,6 +103,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SignInScreen), findsOneWidget);
+  });
+
+  testWidgets('the light sign-in screen gets dark status bar icons', (tester) async {
+    await TestApp().launch(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Commencer'));
+    await tester.pumpAndSettle();
+
+    final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.ancestor(of: find.byType(SignInScreen), matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>)).first,
+    );
+    expect(region.value.statusBarIconBrightness, Brightness.dark);
+    expect(region.value.statusBarBrightness, Brightness.light);
   });
 
   testWidgets('a first sign-in goes through onboarding, then to the app', (tester) async {

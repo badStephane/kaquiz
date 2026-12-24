@@ -2,4 +2,6 @@
 <resources>
     <!-- Same dark background as the Flutter splash screen (AppColors.night). -->
     <color name="launch_background">#111216</color>
+    <!-- Adaptive launcher icon background (flutter_launcher_icons.yaml). -->
+    <color name="ic_launcher_background">#17181C</color>
 </resources>

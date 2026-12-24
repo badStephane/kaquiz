@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_theme.dart';
@@ -58,6 +59,11 @@ class KaquizApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,
+      // Screens that set their own style (the dark splash) override this.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.statusBarFor(Theme.of(context).brightness),
+        child: child!,
+      ),
       home: _AuthGate(services: services),
     );
   }
