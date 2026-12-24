@@ -30,6 +30,14 @@ void main() {
         }
       });
 
+      test('keeps the status bar readable on its background', () {
+        final style = AppTheme.statusBarFor(brightness);
+        final contrast = brightness == Brightness.light ? Brightness.dark : Brightness.light;
+        expect(style.statusBarIconBrightness, contrast); // Android: icon colour
+        expect(style.statusBarBrightness, brightness); // iOS: background brightness
+        expect(style.statusBarColor, const Color(0x00000000));
+      });
+
       test('gives filled buttons the 56 pt height of the mockups', () {
         final size = theme.filledButtonTheme.style?.minimumSize?.resolve({});
         expect(size?.height, 56);

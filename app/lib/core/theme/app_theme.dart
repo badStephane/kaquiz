@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
@@ -13,6 +14,19 @@ abstract final class AppTheme {
   static const _fieldRadius = 16.0;
   static const _cardRadius = 24.0;
   static const _sheetRadius = 28.0;
+
+  /// Status bar for a screen of this [brightness]: dark icons on light
+  /// screens, light icons on dark ones. Android reads the icon brightness, iOS
+  /// the background brightness. Without it, the light icons the splash sets
+  /// stay on the light screens after it.
+  static SystemUiOverlayStyle statusBarFor(Brightness brightness) {
+    final isLight = brightness == Brightness.light;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: isLight ? Brightness.dark : Brightness.light,
+      statusBarBrightness: brightness,
+    );
+  }
 
   static final ThemeData light = _build(
     const ColorScheme(
