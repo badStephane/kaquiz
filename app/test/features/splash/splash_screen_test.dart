@@ -86,4 +86,28 @@ void main() {
 
     expect(opacityOf(tester, 'Vos amis, sur la carte.'), 1);
   });
+
+  testWidgets('says when the opening has played to the end', (tester) async {
+    var done = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: SplashScreen(isCheckingSession: true, onStart: () {}, onIntroDone: () => done++),
+    ));
+
+    await tester.pump(SplashTimeline.duration ~/ 2);
+    expect(done, 0);
+
+    await tester.pumpAndSettle();
+    expect(done, 1);
+  });
+
+  testWidgets('says the opening is done at once when the system asks for less motion', (tester) async {
+    var done = 0;
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(disableAnimations: true),
+      child: MaterialApp(home: SplashScreen(isCheckingSession: true, onStart: () {}, onIntroDone: () => done++)),
+    ));
+    await tester.pump();
+
+    expect(done, 1);
+  });
 }
