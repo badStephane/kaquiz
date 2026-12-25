@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/api/action_outcome.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/user_avatar.dart';
+import '../../legal/data/legal_texts.dart';
+import '../../legal/ui/legal_screen.dart';
 import '../../location/location_heartbeat.dart';
 import '../../location/location_service.dart';
 import '../data/profile_controller.dart';
@@ -122,6 +124,20 @@ class ProfileScreen extends StatelessWidget {
                       color: theme.colorScheme.error,
                       onTap: onSignOut,
                     ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _Group(
+                  children: [
+                    for (final (icon, document) in [
+                      (Icons.description_outlined, termsOfUse),
+                      (Icons.privacy_tip_outlined, privacyPolicy),
+                    ])
+                      _NavigationRow(
+                        icon: icon,
+                        label: document.title,
+                        onTap: () => openLegalDocument(context, document),
+                      ),
                   ],
                 ),
               ],

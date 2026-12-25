@@ -9,6 +9,8 @@ import 'package:kaquiz/features/auth/data/auth_controller.dart';
 import 'package:kaquiz/features/auth/data/auth_failure.dart';
 import 'package:kaquiz/features/auth/data/auth_repository.dart';
 import 'package:kaquiz/features/auth/ui/sign_in_screen.dart';
+import 'package:kaquiz/features/legal/data/legal_texts.dart';
+import 'package:kaquiz/features/legal/ui/legal_notice.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fakes.dart';
@@ -73,11 +75,21 @@ void main() {
     expect(find.textContaining('Seuls les amis que vous acceptez voient votre position.'), findsOneWidget);
   });
 
-  testWidgets('has no legal links until those pages exist', (tester) async {
+  testWidgets('opens the terms and the privacy policy', (tester) async {
     await pumpScreen(tester, controllerAnswering(() async => http.Response('{}', 200)));
+    expect(find.textContaining('En continuant, vous acceptez'), findsOneWidget);
 
-    expect(find.textContaining('conditions'), findsNothing);
-    expect(find.textContaining('confidentialité'), findsNothing);
+    for (final document in [termsOfUse, privacyPolicy]) {
+      await tester.ensureVisible(find.byType(LegalNotice));
+      await tester.pumpAndSettle();
+      await tester.tapOnText(find.textRange.ofSubstring(document.linkLabel));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, document.title), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(SignInScreen), findsOneWidget);
+    }
   });
 
   testWidgets('hides the decorative map from screen readers', (tester) async {
