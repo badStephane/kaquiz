@@ -69,9 +69,9 @@ class KaquizApp extends StatelessWidget {
   }
 }
 
-/// Picks the screen from the session: the splash while it is checked or
-/// until the user taps "Commencer", then the sign-in screen, then onboarding
-/// once, then the app.
+/// Picks the screen from the session: the splash at every launch, until its
+/// opening has played and the session is checked (or until the user taps
+/// "Commencer"), then the sign-in screen, then onboarding once, then the app.
 class _AuthGate extends StatefulWidget {
   const _AuthGate({required this.services});
 
@@ -83,6 +83,10 @@ class _AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<_AuthGate> {
   bool _hasStarted = false;
+
+  /// The splash's opening has played (or was cut short by "Commencer"), so a
+  /// signed-in user may leave it.
+  bool _isIntroDone = false;
 
   AuthController get _auth => widget.services.auth;
   OnboardingController get _onboarding => widget.services.onboarding;
@@ -118,18 +122,18 @@ class _AuthGateState extends State<_AuthGate> {
       listenable: Listenable.merge([_auth, _onboarding]),
       builder: (context, _) => switch (_auth.status) {
         AuthStatus.signedIn => _signedIn(),
-        AuthStatus.unknown => SplashScreen(isCheckingSession: true, onStart: _start),
-        AuthStatus.signedOut || AuthStatus.signingIn => _hasStarted
-            ? SignInScreen(controller: _auth)
-            : SplashScreen(isCheckingSession: false, onStart: _start),
+        AuthStatus.unknown => _splash(isCheckingSession: true),
+        AuthStatus.signedOut || AuthStatus.signingIn =>
+          _hasStarted ? SignInScreen(controller: _auth) : _splash(isCheckingSession: false),
       },
     );
   }
 
   Widget _signedIn() {
     final services = widget.services;
+    if (!_isIntroDone) return _splash(isCheckingSession: true);
     return switch (_onboarding.status) {
-      OnboardingStatus.unknown => SplashScreen(isCheckingSession: true, onStart: _start),
+      OnboardingStatus.unknown => _splash(isCheckingSession: true),
       OnboardingStatus.needed => OnboardingFlow(
           permissions: services.permissions,
           profile: services.profile,
@@ -151,5 +155,15 @@ class _AuthGateState extends State<_AuthGate> {
     };
   }
 
-  void _start() => setState(() => _hasStarted = true);
+  /// Always the same widget type in the same place, so moving between these
+  /// states keeps one splash and its opening plays only once.
+  Widget _splash({required bool isCheckingSession}) =>
+      SplashScreen(isCheckingSession: isCheckingSession, onStart: _start, onIntroDone: _endIntro);
+
+  void _endIntro() => setState(() => _isIntroDone = true);
+
+  void _start() => setState(() {
+        _hasStarted = true;
+        _isIntroDone = true;
+      });
 }

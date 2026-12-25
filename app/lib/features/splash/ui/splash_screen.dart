@@ -9,12 +9,16 @@ import 'splash_intro.dart';
 /// The first screen: the brand on the dark background, whatever the system
 /// theme. It opens with a radar sweep before the logo lands. "Commencer" is
 /// disabled while the stored session is checked; with a valid session the
-/// app moves past this screen on its own.
+/// app moves past this screen on its own, once the opening has played.
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key, required this.isCheckingSession, required this.onStart});
+  const SplashScreen({super.key, required this.isCheckingSession, required this.onStart, this.onIntroDone});
 
   final bool isCheckingSession;
   final VoidCallback onStart;
+
+  /// Called once, when the opening has played to its end (at once under
+  /// "reduce motion").
+  final VoidCallback? onIntroDone;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -37,9 +41,15 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     // "Reduce motion": show the end state at once.
     if (MediaQuery.disableAnimationsOf(context)) {
       _clock.value = 1;
+      // Not during this build: the parent changes screen in response.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _endIntro());
     } else {
-      _clock.forward();
+      _clock.forward().whenComplete(_endIntro);
     }
+  }
+
+  void _endIntro() {
+    if (mounted) widget.onIntroDone?.call();
   }
 
   @override

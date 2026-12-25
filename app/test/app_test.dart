@@ -133,11 +133,31 @@ void main() {
     expect(app.onboardingStore.done, isTrue);
   });
 
-  testWidgets('a returning user who finished onboarding goes straight to the app', (tester) async {
-    await TestApp(token: 'server-token', onboarded: true).launch(tester);
+  testWidgets('a returning user sees the opening, then goes straight to the app', (tester) async {
+    final app = TestApp(token: 'server-token', onboarded: true);
+    await tester.pumpWidget(app.widget);
+    await app.auth.restore();
+    await tester.pump();
 
+    expect(find.byType(SplashScreen), findsOneWidget, reason: 'the opening plays even with a session');
+    expect(find.byType(HomeShell), findsNothing);
+
+    await tester.pumpAndSettle();
     expect(find.byType(SplashScreen), findsNothing);
     expect(find.byType(HomeShell), findsOneWidget);
+  });
+
+  testWidgets('starting before the opening ends does not replay it after sign-in', (tester) async {
+    final app = TestApp(onboarded: true);
+    await tester.pumpWidget(app.widget);
+    await app.auth.restore();
+    await tester.pump(const Duration(milliseconds: 1900));
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Commencer'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Continuer avec Google'));
+
+    expect(find.byType(SplashScreen), findsNothing);
   });
 
   testWidgets('a stored session without onboarding resumes it', (tester) async {
