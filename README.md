@@ -33,6 +33,38 @@ The app is in French. How the swagger's open points were settled, and why
 some things work the way they do, is in [docs/decisions.md](docs/decisions.md).
 How the code is organised is in [docs/architecture.md](docs/architecture.md).
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/01-splash.png" width="200" alt="Opening, at every launch"><br><sub>Opening, at every launch</sub></td>
+    <td align="center"><img src="docs/screenshots/02-sign-in.png" width="200" alt="Sign-in"><br><sub>Sign-in</sub></td>
+    <td align="center"><img src="docs/screenshots/03-onboarding-location.png" width="200" alt="Onboarding: location"><br><sub>Onboarding: location</sub></td>
+    <td align="center"><img src="docs/screenshots/04-onboarding-name.png" width="200" alt="Onboarding: display name"><br><sub>Onboarding: display name</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/05-map.png" width="200" alt="Map: friends and their age"><br><sub>Map: friends and their age</sub></td>
+    <td align="center"><img src="docs/screenshots/06-friend-sheet.png" width="200" alt="Friend sheet"><br><sub>Friend sheet</sub></td>
+    <td align="center"><img src="docs/screenshots/07-day-history.png" width="200" alt="A friend's day"><br><sub>A friend's day</sub></td>
+    <td align="center"><img src="docs/screenshots/15-map-dark.png" width="200" alt="Dark theme"><br><sub>Dark theme</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/08-friends.png" width="200" alt="Amis"><br><sub>Amis</sub></td>
+    <td align="center"><img src="docs/screenshots/09-requests.png" width="200" alt="Demandes"><br><sub>Demandes</sub></td>
+    <td align="center"><img src="docs/screenshots/10-add-friend.png" width="200" alt="Ajouter: search by email"><br><sub>Ajouter: search by email</sub></td>
+    <td align="center"><img src="docs/screenshots/11-profile.png" width="200" alt="Profil"><br><sub>Profil</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/13-wave.png" width="200" alt="A friend waves"><br><sub>A friend waves</sub></td>
+    <td align="center"><img src="docs/screenshots/14-proximity.png" width="200" alt="Proximity alert (500 m)"><br><sub>Proximity alert (500 m)</sub></td>
+    <td align="center"><img src="docs/screenshots/12-privacy.png" width="200" alt="Privacy policy"><br><sub>Privacy policy</sub></td>
+  </tr>
+</table>
+
+The people, places and emails are made up: these screens come from
+`app/integration_test/screenshots_test.dart`, which runs the app on demo data
+(see [Tests](#tests)).
+
 ## Requirements
 
 - Go 1.26 or later
@@ -110,6 +142,18 @@ GitHub Actions runs the same checks on every pull request and on `main`
 code, vet and the server tests with the race detector against PostgreSQL 16,
 then `flutter analyze` and `flutter test`.
 
+To retake the screenshots, start an iOS simulator, then from `app/`:
+
+```sh
+flutter drive --driver=test_driver/screenshots.dart \
+  --target=integration_test/screenshots_test.dart \
+  --dart-define-from-file=config/secrets.json -d <simulator id>
+sips --resampleWidth 585 ../docs/screenshots/*.png   # halve them for the repo
+```
+
+The test drives every screen against a fake server (`integration_test/demo_backend.dart`)
+and fake location, with the real map tiles.
+
 The database tests create a throwaway database (`kaquiz_test_<pid>`) on the
 server named by `TEST_DATABASE_URL` and drop it afterwards. Without that
 variable they are **skipped**, so run them through `make test`, which sets it.
@@ -127,7 +171,8 @@ server/
 app/lib/
   core/                 HTTP client, error mapping, theme, formatting, widgets
   features/<feature>/   data/ (repositories, controllers), models/, ui/
-docs/                   exercise statement, architecture, decisions
+app/integration_test/   the screenshot walkthrough, on demo data
+docs/                   exercise statement, architecture, decisions, screenshots
 swagger.yml             the API contract
 docker-compose.yml      PostgreSQL for development and tests
 ```
