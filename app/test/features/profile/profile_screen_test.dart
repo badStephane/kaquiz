@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaquiz/features/legal/data/legal_texts.dart';
 import 'package:kaquiz/features/location/location_heartbeat.dart';
 import 'package:kaquiz/features/location/location_service.dart';
 import 'package:kaquiz/features/profile/data/profile_controller.dart';
@@ -169,6 +170,20 @@ void main() {
     await tester.tap(find.text('Se déconnecter'));
 
     expect(h.signOuts, 1);
+  });
+
+  testWidgets('opens the terms and the privacy policy', (tester) async {
+    await Harness().pump(tester);
+
+    for (final document in [termsOfUse, privacyPolicy]) {
+      await tester.scrollUntilVisible(find.text(document.title), 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text(document.title));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, document.title), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('offers to retry when the profile does not load', (tester) async {

@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/auth_controller.dart';
 import '../data/auth_failure.dart';
+import '../../legal/ui/legal_notice.dart';
 import 'sign_in_map_illustration.dart';
 
 /// The message shown above the button after a failed sign-in.
@@ -90,6 +91,8 @@ class SignInScreen extends StatelessWidget {
                         onSignIn: controller.signIn,
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    const LegalNotice(),
                   ],
                 ),
               ),

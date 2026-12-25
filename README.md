@@ -27,6 +27,7 @@ This repository holds both halves of the exercise described in
 | "Faire signe": wave at a friend, at most once a minute | Friend sheet, alerts |
 | A friend's day: the places they stayed in over the last 24 h | Friend sheet, **Voir sa journée** |
 | Name, proximity alerts, day sharing, sign out | **Profil** tab |
+| Terms of use and privacy policy, bundled in the app | Under the sign-in button, and in **Profil** |
 
 The app is in French. How the swagger's open points were settled, and why
 some things work the way they do, is in [docs/decisions.md](docs/decisions.md).
